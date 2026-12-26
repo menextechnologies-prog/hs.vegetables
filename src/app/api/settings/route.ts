@@ -42,6 +42,7 @@ export async function PUT(req: NextRequest) {
         nextBillNumber: data.nextBillNumber,
         defaultLanguage: data.defaultLanguage,
         defaultPaperSize: data.defaultPaperSize,
+        showLogoOnBill: data.showLogoOnBill ?? false,
         updatedAt: now,
       })
       .where(eq(shopSettings.id, 1))

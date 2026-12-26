@@ -8,6 +8,7 @@ export interface ShopSettingsDTO {
   nextBillNumber: number;
   defaultLanguage: 'en' | 'gu';
   defaultPaperSize: 'A4' | 'A5';
+  showLogoOnBill: boolean;
   updatedAt: string;
 }
 

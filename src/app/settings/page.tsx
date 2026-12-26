@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Save, Store } from 'lucide-react';
+import { Save, Store, Smartphone } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
+import { InstallAppButton } from '@/components/InstallAppButton';
 
 export default function SettingsPage() {
   const { success, error } = useToast();
@@ -17,6 +18,7 @@ export default function SettingsPage() {
   const [nextBillNumber, setNextBillNumber] = useState('1001');
   const [defaultLanguage, setDefaultLanguage] = useState<'en' | 'gu'>('en');
   const [defaultPaperSize, setDefaultPaperSize] = useState<'A4' | 'A5'>('A5');
+  const [showLogoOnBill, setShowLogoOnBill] = useState(false);
   const [previewBillNo, setPreviewBillNo] = useState('1001');
 
   useEffect(() => {
@@ -32,6 +34,7 @@ export default function SettingsPage() {
           setNextBillNumber(String(data.settings.nextBillNumber || 1001));
           setDefaultLanguage(data.settings.defaultLanguage || 'en');
           setDefaultPaperSize(data.settings.defaultPaperSize || 'A5');
+          setShowLogoOnBill(Boolean(data.settings.showLogoOnBill));
         }
         if (data?.previewNextBillNumber) {
           setPreviewBillNo(data.previewNextBillNumber);
@@ -57,6 +60,7 @@ export default function SettingsPage() {
           nextBillNumber: parseInt(nextBillNumber || '1001', 10) || 1001,
           defaultLanguage,
           defaultPaperSize,
+          showLogoOnBill,
         }),
       });
       const data = await res.json();
@@ -204,6 +208,25 @@ export default function SettingsPage() {
             </div>
           </div>
 
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={showLogoOnBill}
+                onChange={(e) => setShowLogoOnBill(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              />
+              <span>
+                <span className="block text-sm font-semibold text-slate-900">
+                  Show shop logo on Bill PDF & Print header
+                </span>
+                <span className="block text-xs text-slate-500">
+                  Off by default to keep the traditional text-only mandi bill layout.
+                </span>
+              </span>
+            </label>
+          </div>
+
           <div className="pt-2">
             <button type="submit" disabled={saving} className="btn-primary">
               <Save className="h-4 w-4" />
@@ -222,7 +245,18 @@ export default function SettingsPage() {
               How the top frame appears on every A4/A5 bill & statement.
             </p>
 
-            <div className="font-invoice border-2 border-black bg-white p-4 text-center text-black">
+            <div
+              className={`font-invoice relative border-2 border-black bg-white py-4 text-center text-black ${
+                showLogoOnBill ? 'px-16' : 'px-4'
+              }`}
+            >
+              {showLogoOnBill && (
+                <img
+                  src="/logo.png"
+                  alt={shopName || 'H.S. Vegetable'}
+                  className="absolute left-3 top-1/2 h-11 w-11 -translate-y-1/2 object-contain"
+                />
+              )}
               {shopSubtitle && (
                 <div className="text-[10px] font-semibold uppercase tracking-widest">
                   {shopSubtitle}
@@ -248,6 +282,16 @@ export default function SettingsPage() {
                 <strong>A5 / A4</strong> right inside any bill preview before printing or sending on WhatsApp.
               </p>
             </div>
+          </div>
+
+          <div className="card mt-5 space-y-3 p-5">
+            <div className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4 text-brand-600" />
+              <h3 className="text-sm font-bold text-slate-900">
+                Install App (PWA)
+              </h3>
+            </div>
+            <InstallAppButton variant="card" />
           </div>
         </div>
       </div>

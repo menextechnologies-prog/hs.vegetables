@@ -24,6 +24,7 @@ export const shopSettingsSchema = z.object({
   nextBillNumber: z.coerce.number().int().min(1).max(9999999),
   defaultLanguage: z.enum(['en', 'gu']).default('en'),
   defaultPaperSize: z.enum(['A4', 'A5']).default('A5'),
+  showLogoOnBill: z.boolean().optional().default(false),
 });
 
 export const clientSchema = z.object({

@@ -72,9 +72,31 @@ export const BillInvoiceDocument = forwardRef<
           style={{
             borderBottom: '1.5px solid #000000',
             textAlign: 'center',
-            padding: isA4 ? '18px 20px 14px' : '12px 14px 10px',
+            padding: bill.settings.showLogoOnBill
+              ? isA4
+                ? '18px 96px 14px'
+                : '12px 68px 10px'
+              : isA4
+              ? '18px 20px 14px'
+              : '12px 14px 10px',
+            position: 'relative',
           }}
         >
+          {bill.settings.showLogoOnBill && (
+            <img
+              src="/logo.png"
+              alt={bill.settings.shopName}
+              style={{
+                position: 'absolute',
+                left: isA4 ? '20px' : '12px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: isA4 ? '68px' : '48px',
+                height: isA4 ? '68px' : '48px',
+                objectFit: 'contain',
+              }}
+            />
+          )}
           {bill.settings.shopSubtitle && (
             <div
               style={{

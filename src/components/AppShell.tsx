@@ -17,6 +17,7 @@ import {
   X,
   Plus,
 } from 'lucide-react';
+import { InstallAppButton } from './InstallAppButton';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', short: 'Home', icon: LayoutDashboard },
@@ -106,8 +107,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
             title={shopName}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
-              <Sprout className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <img
+                src="/logo.png"
+                alt={shopName}
+                className="h-full w-full object-contain p-0.5"
+              />
             </span>
             {!collapsed && (
               <div className="min-w-0">
@@ -176,20 +181,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="border-t border-slate-100 p-3">
           {collapsed ? (
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              className="flex w-full items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-              title="Expand sidebar"
-              aria-label="Expand sidebar"
-            >
-              <PanelLeftOpen className="h-4 w-4" />
-            </button>
+            <>
+              <InstallAppButton variant="sidebar-collapsed" />
+              <button
+                type="button"
+                onClick={toggleCollapsed}
+                className="flex w-full items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                title="Expand sidebar"
+                aria-label="Expand sidebar"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </button>
+            </>
           ) : (
-            <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-              <p className="font-semibold text-slate-700">Mandi Billing Pro</p>
-              <p>A4 / A5 Print • EN / ગુજરાતી</p>
-            </div>
+            <>
+              <InstallAppButton variant="sidebar" />
+              <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                <p className="font-semibold text-slate-700">Mandi Billing Pro</p>
+                <p>A4 / A5 Print • EN / ગુજરાતી</p>
+              </div>
+            </>
           )}
         </div>
       </aside>
@@ -199,8 +210,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile Top Bar */}
         <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:hidden">
           <Link href="/" className="flex items-center gap-2 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
-              <Sprout className="h-4 w-4" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+              <img
+                src="/logo.png"
+                alt={shopName}
+                className="h-full w-full object-contain p-0.5"
+              />
             </span>
             <span className="truncate text-sm font-bold text-slate-900">
               {shopName}

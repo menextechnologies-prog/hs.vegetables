@@ -65,6 +65,7 @@ export function getOrCreateShopSettings(): ShopSettings {
     nextBillNumber: 1001,
     defaultLanguage: 'en',
     defaultPaperSize: 'A5',
+    showLogoOnBill: false,
     updatedAt: now,
   };
   db.insert(shopSettings).values(created).onConflictDoNothing().run();

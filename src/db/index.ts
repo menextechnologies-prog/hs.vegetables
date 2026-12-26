@@ -34,6 +34,7 @@ function initializeSchema(sqlite: Database.Database): void {
       next_bill_number INTEGER NOT NULL DEFAULT 1001,
       default_language TEXT NOT NULL DEFAULT 'en',
       default_paper_size TEXT NOT NULL DEFAULT 'A5',
+      show_logo_on_bill INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     );
 
@@ -139,6 +140,16 @@ function initializeSchema(sqlite: Database.Database): void {
     CREATE INDEX IF NOT EXISTS expenses_date_idx ON expenses (date);
   `);
 
+  // Lightweight idempotent column migration for existing SQLite databases
+  const settingsCols = sqlite
+    .prepare('PRAGMA table_info(shop_settings)')
+    .all() as Array<{ name: string }>;
+  if (!settingsCols.some((c) => c.name === 'show_logo_on_bill')) {
+    sqlite.exec(
+      'ALTER TABLE shop_settings ADD COLUMN show_logo_on_bill INTEGER NOT NULL DEFAULT 0;'
+    );
+  }
+
   const now = new Date().toISOString();
   const existingSettings = sqlite
     .prepare('SELECT id FROM shop_settings WHERE id = 1')
@@ -149,8 +160,8 @@ function initializeSchema(sqlite: Database.Database): void {
       .prepare(
         `INSERT INTO shop_settings (
           id, shop_name, shop_subtitle, address, mobiles,
-          bill_prefix, next_bill_number, default_language, default_paper_size, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          bill_prefix, next_bill_number, default_language, default_paper_size, show_logo_on_bill, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         1,
@@ -162,6 +173,7 @@ function initializeSchema(sqlite: Database.Database): void {
         1001,
         'en',
         'A5',
+        0,
         now
       );
 

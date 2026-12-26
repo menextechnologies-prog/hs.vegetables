@@ -24,6 +24,9 @@ export const shopSettings = sqliteTable('shop_settings', {
   defaultPaperSize: text('default_paper_size', { enum: ['A4', 'A5'] })
     .notNull()
     .default('A5'),
+  showLogoOnBill: integer('show_logo_on_bill', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   updatedAt: text('updated_at').notNull(),
 });
 
