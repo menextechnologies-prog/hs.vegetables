@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Save, Store, Smartphone, Loader2 } from 'lucide-react';
+import { Save, Store, Smartphone, Loader2, Languages } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 import { InstallAppButton } from '@/components/InstallAppButton';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function SettingsPage() {
   const { success, error } = useToast();
-  const { t } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -99,6 +99,54 @@ export default function SettingsPage() {
           {t('settingsTitle')}
         </h1>
         <p className="text-sm text-slate-500">{t('settingsSubtitle')}</p>
+      </div>
+
+      <div className="card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <Languages className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                App Language / ભાષા
+              </h2>
+              <p className="text-xs text-slate-500">
+                Switch the entire app between English and ગુજરાતી (saved automatically).
+              </p>
+            </div>
+          </div>
+          <div
+            role="group"
+            aria-label="App Language"
+            className="grid grid-cols-2 gap-2 sm:w-64"
+          >
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              aria-pressed={lang === 'en'}
+              className={`min-h-[44px] rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+                lang === 'en'
+                  ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('gu')}
+              aria-pressed={lang === 'gu'}
+              className={`min-h-[44px] rounded-xl border px-4 py-2 font-gujarati text-sm font-semibold transition ${
+                lang === 'gu'
+                  ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              ગુજરાતી
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">

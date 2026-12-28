@@ -18,7 +18,6 @@ import {
   Plus,
 } from 'lucide-react';
 import { InstallAppButton } from './InstallAppButton';
-import { LanguageToggle } from './LanguageToggle';
 import { useLanguage } from '@/context/LanguageContext';
 import type { TranslationKey } from '@/lib/translations';
 
@@ -39,7 +38,7 @@ const NAV_ITEMS: Array<{
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { lang, toggleLang, t } = useLanguage();
+  const { t } = useLanguage();
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [shopName, setShopName] = useState('H.S. Vegetable');
@@ -159,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        <div className="space-y-2.5 px-3 pt-4">
+        <div className="px-3 pt-4">
           <Link
             href="/billing"
             className={`btn-primary w-full ${
@@ -170,19 +169,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Plus className="h-4 w-4 shrink-0" />
             {!collapsed && <span>{t('navNewBill')}</span>}
           </Link>
-
-          {collapsed ? (
-            <button
-              type="button"
-              onClick={toggleLang}
-              className="flex w-full items-center justify-center rounded-lg border border-slate-200 bg-slate-50 py-1.5 text-[11px] font-bold text-brand-700 hover:bg-brand-50"
-              title="Switch EN / ગુજરાતી"
-            >
-              {lang === 'en' ? 'ગુ' : 'EN'}
-            </button>
-          ) : (
-            <LanguageToggle fullWidth />
-          )}
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -245,9 +231,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
-        {/* Sticky Mobile Top Header with Logo, Page Title & EN | ગુજરાતી Toggle */}
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur md:hidden">
-          <Link href="/" className="flex min-w-0 items-center gap-2">
+        {/* Sticky Mobile Top Header with Logo & Page Title */}
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center border-b border-slate-200 bg-white/95 px-3 backdrop-blur md:hidden">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
               <img
                 src="/logo.png?v=2"
@@ -264,75 +250,160 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </p>
             </div>
           </Link>
-          <LanguageToggle compact />
         </header>
 
-        <main className="flex-1 overflow-x-hidden px-3 pb-24 pt-4 sm:px-6 md:px-8 md:pb-6 md:pt-6">
+        <main className="flex-1 overflow-x-hidden px-3 pb-28 pt-4 sm:px-6 md:px-8 md:pb-6 md:pt-6">
           <div className="mx-auto w-full max-w-7xl">{children}</div>
         </main>
       </div>
 
-      {/* Fixed Mobile Bottom Navigation Bar (5 core tabs: Dashboard, New Bill, Clients, History, More) */}
+      {/* Floating Curved Pill Mobile Bottom Navigation Bar */}
       <nav
-        className="no-print fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(15,23,42,0.06)] md:hidden"
+        className="no-print fixed bottom-3 left-3 right-3 z-50 rounded-full border border-slate-100 bg-white/95 shadow-[0_8px_30px_rgb(0,0,0,0.12)] backdrop-blur-md md:hidden"
         aria-label="Primary mobile navigation"
       >
-        <Link
-          href="/"
-          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold ${
-            isActive('/') ? 'text-brand-600' : 'text-slate-500'
-          }`}
-        >
-          <LayoutDashboard className="h-5 w-5" />
-          <span className="truncate max-w-full">{t('navDashboard')}</span>
-        </Link>
+        <div className="grid grid-cols-5 items-center px-2 py-2">
+          {/* 1. Dashboard */}
+          <Link
+            href="/"
+            className="flex flex-col items-center justify-center px-0.5"
+          >
+            <span
+              className={
+                isActive('/')
+                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-all'
+              }
+            >
+              <LayoutDashboard className={isActive('/') ? 'h-5 w-5' : 'h-6 w-6'} />
+            </span>
+            <span
+              className={
+                isActive('/')
+                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
+                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+              }
+            >
+              {t('navDashboard')}
+            </span>
+          </Link>
 
-        <Link
-          href="/billing"
-          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-bold ${
-            isActive('/billing') ? 'text-brand-700' : 'text-slate-600'
-          }`}
-        >
-          <span className="-mt-4 flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-white shadow-md ring-4 ring-white">
-            <Plus className="h-6 w-6" />
-          </span>
-          <span className="truncate max-w-full">{t('navNewBill')}</span>
-        </Link>
+          {/* 2. Clients */}
+          <Link
+            href="/clients"
+            className="flex flex-col items-center justify-center px-0.5"
+          >
+            <span
+              className={
+                isActive('/clients')
+                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-all'
+              }
+            >
+              <Users className={isActive('/clients') ? 'h-5 w-5' : 'h-6 w-6'} />
+            </span>
+            <span
+              className={
+                isActive('/clients')
+                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
+                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+              }
+            >
+              {t('navClients')}
+            </span>
+          </Link>
 
-        <Link
-          href="/clients"
-          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold ${
-            isActive('/clients') ? 'text-brand-600' : 'text-slate-500'
-          }`}
-        >
-          <Users className="h-5 w-5" />
-          <span className="truncate max-w-full">{t('navClients')}</span>
-        </Link>
+          {/* 3. New Bill (Center) */}
+          <Link
+            href="/billing"
+            className="flex flex-col items-center justify-center px-0.5"
+          >
+            <span
+              className={
+                isActive('/billing')
+                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-2 ring-emerald-200 transition-all'
+              }
+            >
+              <FilePlus2 className={isActive('/billing') ? 'h-5 w-5' : 'h-6 w-6'} />
+            </span>
+            <span
+              className={
+                isActive('/billing')
+                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
+                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+              }
+            >
+              {t('navNewBill')}
+            </span>
+          </Link>
 
-        <Link
-          href="/bills"
-          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold ${
-            isActive('/bills') ? 'text-brand-600' : 'text-slate-500'
-          }`}
-        >
-          <ReceiptText className="h-5 w-5" />
-          <span className="truncate max-w-full">{t('navHistory')}</span>
-        </Link>
+          {/* 4. History */}
+          <Link
+            href="/bills"
+            className="flex flex-col items-center justify-center px-0.5"
+          >
+            <span
+              className={
+                isActive('/bills')
+                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-all'
+              }
+            >
+              <ReceiptText className={isActive('/bills') ? 'h-5 w-5' : 'h-6 w-6'} />
+            </span>
+            <span
+              className={
+                isActive('/bills')
+                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
+                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+              }
+            >
+              {t('navHistory')}
+            </span>
+          </Link>
 
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold ${
-            isActive('/items') ||
-            isActive('/expenses') ||
-            isActive('/settings')
-              ? 'text-brand-600'
-              : 'text-slate-500'
-          }`}
-        >
-          <MoreHorizontal className="h-5 w-5" />
-          <span className="truncate max-w-full">{t('navMore')}</span>
-        </button>
+          {/* 5. More */}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            className="flex flex-col items-center justify-center px-0.5"
+          >
+            <span
+              className={
+                moreOpen ||
+                isActive('/items') ||
+                isActive('/expenses') ||
+                isActive('/settings')
+                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-all'
+              }
+            >
+              <MoreHorizontal
+                className={
+                  moreOpen ||
+                  isActive('/items') ||
+                  isActive('/expenses') ||
+                  isActive('/settings')
+                    ? 'h-5 w-5'
+                    : 'h-6 w-6'
+                }
+              />
+            </span>
+            <span
+              className={
+                moreOpen ||
+                isActive('/items') ||
+                isActive('/expenses') ||
+                isActive('/settings')
+                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
+                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+              }
+            >
+              {t('navMore')}
+            </span>
+          </button>
+        </div>
       </nav>
 
       {/* Mobile More Drawer */}
