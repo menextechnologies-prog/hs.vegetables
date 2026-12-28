@@ -252,17 +252,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </header>
 
-        <main className="flex-1 overflow-x-hidden px-3 pb-28 pt-4 sm:px-6 md:px-8 md:pb-6 md:pt-6">
+        <main className="flex-1 overflow-x-hidden px-3 pb-24 pt-4 sm:px-6 md:px-8 md:pb-6 md:pt-6">
           <div className="mx-auto w-full max-w-7xl">{children}</div>
         </main>
       </div>
 
-      {/* Floating Curved Pill Mobile Bottom Navigation Bar */}
+      {/* Slim Floating Curved Pill Mobile Bottom Navigation Bar */}
       <nav
-        className="no-print fixed bottom-3 left-3 right-3 z-50 rounded-full border border-slate-100 bg-white/95 shadow-[0_8px_30px_rgb(0,0,0,0.12)] backdrop-blur-md md:hidden"
+        className="no-print fixed bottom-2.5 left-3 right-3 z-50 rounded-full border border-slate-100 bg-white/95 shadow-[0_6px_24px_rgb(0,0,0,0.12)] backdrop-blur-md md:hidden"
         aria-label="Primary mobile navigation"
       >
-        <div className="grid grid-cols-5 items-center px-2 py-2">
+        <div className="grid grid-cols-5 items-center px-1.5 py-1.5">
           {/* 1. Dashboard */}
           <Link
             href="/"
@@ -271,17 +271,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span
               className={
                 isActive('/')
-                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
-                  : 'flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-all'
+                  ? 'flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-8 w-8 items-center justify-center rounded-full text-slate-700 transition-all'
               }
             >
-              <LayoutDashboard className={isActive('/') ? 'h-5 w-5' : 'h-6 w-6'} />
+              <LayoutDashboard className={isActive('/') ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
             </span>
             <span
               className={
                 isActive('/')
-                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
-                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+                  ? 'mt-0.5 max-w-full truncate text-[10px] font-semibold leading-tight text-emerald-600'
+                  : 'mt-0.5 max-w-full truncate text-[10px] font-medium leading-tight text-slate-700'
               }
             >
               {t('navDashboard')}
@@ -296,17 +296,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span
               className={
                 isActive('/clients')
-                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
-                  : 'flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-all'
+                  ? 'flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-8 w-8 items-center justify-center rounded-full text-slate-700 transition-all'
               }
             >
-              <Users className={isActive('/clients') ? 'h-5 w-5' : 'h-6 w-6'} />
+              <Users className={isActive('/clients') ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
             </span>
             <span
               className={
                 isActive('/clients')
-                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
-                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+                  ? 'mt-0.5 max-w-full truncate text-[10px] font-semibold leading-tight text-emerald-600'
+                  : 'mt-0.5 max-w-full truncate text-[10px] font-medium leading-tight text-slate-700'
               }
             >
               {t('navClients')}
@@ -321,17 +321,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span
               className={
                 isActive('/billing')
-                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
-                  : 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-2 ring-emerald-200 transition-all'
+                  ? 'flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 transition-all'
               }
             >
-              <FilePlus2 className={isActive('/billing') ? 'h-5 w-5' : 'h-6 w-6'} />
+              <FilePlus2 className={isActive('/billing') ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
             </span>
             <span
               className={
                 isActive('/billing')
-                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
-                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+                  ? 'mt-0.5 max-w-full truncate text-[10px] font-semibold leading-tight text-emerald-600'
+                  : 'mt-0.5 max-w-full truncate text-[10px] font-medium leading-tight text-slate-700'
               }
             >
               {t('navNewBill')}
@@ -346,17 +346,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span
               className={
                 isActive('/bills')
-                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
-                  : 'flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-all'
+                  ? 'flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-8 w-8 items-center justify-center rounded-full text-slate-700 transition-all'
               }
             >
-              <ReceiptText className={isActive('/bills') ? 'h-5 w-5' : 'h-6 w-6'} />
+              <ReceiptText className={isActive('/bills') ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
             </span>
             <span
               className={
                 isActive('/bills')
-                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
-                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+                  ? 'mt-0.5 max-w-full truncate text-[10px] font-semibold leading-tight text-emerald-600'
+                  : 'mt-0.5 max-w-full truncate text-[10px] font-medium leading-tight text-slate-700'
               }
             >
               {t('navHistory')}
@@ -375,8 +375,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 isActive('/items') ||
                 isActive('/expenses') ||
                 isActive('/settings')
-                  ? 'flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
-                  : 'flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-all'
+                  ? 'flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all'
+                  : 'flex h-8 w-8 items-center justify-center rounded-full text-slate-700 transition-all'
               }
             >
               <MoreHorizontal
@@ -385,8 +385,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   isActive('/items') ||
                   isActive('/expenses') ||
                   isActive('/settings')
-                    ? 'h-5 w-5'
-                    : 'h-6 w-6'
+                    ? 'h-4 w-4'
+                    : 'h-[18px] w-[18px]'
                 }
               />
             </span>
@@ -396,8 +396,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 isActive('/items') ||
                 isActive('/expenses') ||
                 isActive('/settings')
-                  ? 'mt-0.5 max-w-full truncate text-[11px] font-semibold text-emerald-600'
-                  : 'mt-1 max-w-full truncate text-[11px] font-medium text-slate-700'
+                  ? 'mt-0.5 max-w-full truncate text-[10px] font-semibold leading-tight text-emerald-600'
+                  : 'mt-0.5 max-w-full truncate text-[10px] font-medium leading-tight text-slate-700'
               }
             >
               {t('navMore')}
