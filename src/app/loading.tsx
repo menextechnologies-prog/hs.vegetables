@@ -3,7 +3,7 @@ export default function Loading() {
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-6">
       <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <img
-          src="/logo.png"
+          src="/logo.png?v=2"
           alt="H.S. Vegetable"
           className="h-full w-full object-contain p-1"
         />

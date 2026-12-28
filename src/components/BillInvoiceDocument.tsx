@@ -84,7 +84,7 @@ export const BillInvoiceDocument = forwardRef<
         >
           {bill.settings.showLogoOnBill && (
             <img
-              src="/logo.png"
+              src="/logo.png?v=2"
               alt={bill.settings.shopName}
               style={{
                 position: 'absolute',

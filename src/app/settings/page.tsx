@@ -252,7 +252,7 @@ export default function SettingsPage() {
             >
               {showLogoOnBill && (
                 <img
-                  src="/logo.png"
+                  src="/logo.png?v=2"
                   alt={shopName || 'H.S. Vegetable'}
                   className="absolute left-3 top-1/2 h-11 w-11 -translate-y-1/2 object-contain"
                 />

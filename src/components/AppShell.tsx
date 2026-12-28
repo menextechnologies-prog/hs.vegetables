@@ -109,7 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               <img
-                src="/logo.png"
+                src="/logo.png?v=2"
                 alt={shopName}
                 className="h-full w-full object-contain p-0.5"
               />
@@ -212,7 +212,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="flex items-center gap-2 min-w-0">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
               <img
-                src="/logo.png"
+                src="/logo.png?v=2"
                 alt={shopName}
                 className="h-full w-full object-contain p-0.5"
               />

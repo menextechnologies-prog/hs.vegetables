@@ -88,7 +88,7 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
         <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/logo.png"
+              src="/logo.png?v=2"
               alt="H.S. Vegetable"
               className="h-10 w-10 rounded-xl border border-slate-200 bg-white object-cover"
             />
