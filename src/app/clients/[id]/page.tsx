@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowDownLeft,
@@ -28,6 +28,7 @@ import { useToast } from '@/components/ToastProvider';
 
 export default function ClientDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = String(params.id || '');
   const { success, error } = useToast();
 
@@ -127,6 +128,11 @@ export default function ClientDetailPage() {
     }
   };
 
+  const fixedClientWithSummary = useMemo(() => {
+    if (!detail) return null;
+    return { ...detail.client, summary: detail.summary };
+  }, [detail]);
+
   if (loading && !detail) {
     return (
       <div className="card p-10 text-center text-sm text-slate-500">
@@ -199,7 +205,7 @@ export default function ClientDetailPage() {
             onClick={() => setJamaOpen(true)}
             className="btn-secondary"
           >
-            <ArrowDownLeft className="h-4 w-4 text-brand-600" /> Add Jama
+            <ArrowDownLeft className="h-4 w-4 text-emerald-600" /> Add Jama / Udhar
           </button>
           <button
             type="button"
@@ -631,8 +637,11 @@ export default function ClientDetailPage() {
       <JamaModal
         open={jamaOpen}
         onClose={() => setJamaOpen(false)}
-        fixedClient={{ ...client, summary }}
-        onSaved={loadDetail}
+        fixedClient={fixedClientWithSummary}
+        onSaved={async () => {
+          await loadDetail();
+          router.refresh();
+        }}
       />
 
       <CrateModal

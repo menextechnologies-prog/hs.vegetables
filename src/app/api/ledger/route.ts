@@ -62,6 +62,9 @@ export async function POST(req: NextRequest) {
     }
 
     const now = new Date().toISOString();
+    const resolvedMode =
+      data.type === 'JAMA' ? data.paymentMode || 'Cash' : null;
+
     const [created] = db
       .insert(ledgerTransactions)
       .values({
@@ -70,7 +73,7 @@ export async function POST(req: NextRequest) {
         date: data.date,
         type: data.type,
         amount: round2(data.amount),
-        paymentMode: data.type === 'JAMA' ? data.paymentMode : null,
+        paymentMode: resolvedMode,
         notes: data.notes,
         createdAt: now,
       })

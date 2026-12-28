@@ -96,7 +96,7 @@ export const jamaInputSchema = z.object({
   date: isoDateSchema,
   type: z.enum(['JAMA', 'UDHAR']).optional().default('JAMA'),
   amount: z.coerce.number().finite().positive('Amount must be greater than 0'),
-  paymentMode: paymentModeSchema.optional().default('Cash'),
+  paymentMode: paymentModeSchema.nullable().optional().default('Cash'),
   notes: z.string().trim().max(500).optional().default(''),
 });
 
