@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2, AlertCircle } from 'lucide-react';
 import { Modal } from './Modal';
 import type { ExpenseDTO } from '@/types';
 import { EXPENSE_CATEGORIES } from '@/lib/validation';
 import { getTodayISO } from '@/lib/format';
 import { useToast } from './ToastProvider';
+import { useLanguage } from '@/context/LanguageContext';
+import { translateExpenseCategory } from '@/lib/translations';
 
 interface ExpenseModalProps {
   open: boolean;
@@ -21,32 +24,42 @@ export function ExpenseModal({
   expense = null,
 }: ExpenseModalProps) {
   const { success, error } = useToast();
+  const { lang, t } = useLanguage();
+  const wasOpenRef = useRef(false);
+
   const [date, setDate] = useState(getTodayISO());
   const [category, setCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    if (expense) {
-      setDate(expense.date);
-      setCategory(expense.category);
-      setAmount(String(expense.amount));
-      setNotes(expense.notes || '');
-    } else {
-      setDate(getTodayISO());
-      setCategory(EXPENSE_CATEGORIES[0]);
-      setAmount('');
-      setNotes('');
+    if (open && !wasOpenRef.current) {
+      if (expense) {
+        setDate(expense.date);
+        setCategory(expense.category);
+        setAmount(String(expense.amount));
+        setNotes(expense.notes || '');
+      } else {
+        setDate(getTodayISO());
+        setCategory(EXPENSE_CATEGORIES[0]);
+        setAmount('');
+        setNotes('');
+      }
+      setFormError(null);
+      setSaving(false);
     }
+    wasOpenRef.current = open;
   }, [open, expense]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const amt = Number(amount);
     if (!Number.isFinite(amt) || amt <= 0) {
-      error('Enter a valid expense amount.');
+      setFormError(t('errValidAmount'));
+      error(t('errValidAmount'));
       return;
     }
 
@@ -64,16 +77,19 @@ export function ExpenseModal({
           notes: notes.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        error(data.error || 'Could not save expense.');
+        const msg = data.error || t('networkError');
+        setFormError(msg);
+        error(msg);
         return;
       }
-      success(expense ? 'Expense updated.' : 'Expense added.');
+      success(expense ? t('expenseUpdated') : t('expenseAdded'));
       onSaved();
       onClose();
     } catch {
-      error('Network error while saving expense.');
+      setFormError(t('networkError'));
+      error(t('networkError'));
     } finally {
       setSaving(false);
     }
@@ -83,14 +99,46 @@ export function ExpenseModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={expense ? 'Edit Shop Expense' : 'Add Daily Expense'}
-      subtitle="Expenses are deducted automatically from Today's Net Cash in Hand."
+      title={expense ? t('editExpenseTitle') : t('addExpenseTitle')}
+      subtitle={t('expenseModalSubtitle')}
       maxWidth="md"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="btn-secondary flex-1 sm:flex-none"
+          >
+            {t('cancel')}
+          </button>
+          <button
+            type="submit"
+            form="expense-form"
+            disabled={saving}
+            className="btn-primary flex-1 sm:flex-none"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {saving
+              ? t('saving')
+              : expense
+              ? t('updateExpenseBtn')
+              : t('addExpense')}
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="expense-form" onSubmit={handleSubmit} className="space-y-4">
+        {formError && (
+          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="label-base">Date *</label>
+            <label className="label-base">{t('date')} *</label>
             <input
               type="date"
               className="input-base"
@@ -100,23 +148,23 @@ export function ExpenseModal({
             />
           </div>
           <div>
-            <label className="label-base">Amount (₹) *</label>
+            <label className="label-base">{t('amountRs')} *</label>
             <input
               type="number"
+              inputMode="decimal"
               step="0.01"
               min="0.01"
-              className="input-base tabular-nums font-semibold"
+              className="input-base font-semibold tabular-nums"
               placeholder="0.00"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               required
-              autoFocus
             />
           </div>
         </div>
 
         <div>
-          <label className="label-base">Category *</label>
+          <label className="label-base">{t('categoryLabel')} *</label>
           <select
             className="input-base"
             value={category}
@@ -124,30 +172,23 @@ export function ExpenseModal({
           >
             {EXPENSE_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
-                {cat}
+                {translateExpenseCategory(cat, lang)}
               </option>
             ))}
           </select>
         </div>
 
         <div>
-          <label className="label-base">Notes (Optional)</label>
+          <label className="label-base">
+            {t('notes')} ({t('optional')})
+          </label>
           <input
             type="text"
             className="input-base"
-            placeholder="e.g., Tempo bhada, morning labour, chai"
+            placeholder={t('notesPlaceholderExpense')}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="btn-secondary">
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} className="btn-primary">
-            {saving ? 'Saving...' : expense ? 'Update Expense' : 'Add Expense'}
-          </button>
         </div>
       </form>
     </Modal>

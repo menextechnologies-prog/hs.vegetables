@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { Modal } from './Modal';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -20,15 +21,43 @@ export function ConfirmDialog({
   open,
   title,
   message,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   loading = false,
   danger = true,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
+  const { t } = useLanguage();
+
   return (
-    <Modal open={open} onClose={onClose} title={title} maxWidth="sm">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      maxWidth="sm"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="btn-secondary flex-1 sm:flex-none"
+          >
+            {cancelLabel || t('cancel')}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={loading}
+            className={`flex-1 sm:flex-none ${danger ? 'btn-danger' : 'btn-primary'}`}
+          >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            {loading ? t('pleaseWait') : confirmLabel || t('confirm')}
+          </button>
+        </div>
+      }
+    >
       <div className="flex items-start gap-3">
         {danger && (
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
@@ -36,24 +65,6 @@ export function ConfirmDialog({
           </div>
         )}
         <p className="text-sm leading-relaxed text-slate-600">{message}</p>
-      </div>
-      <div className="mt-5 flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={loading}
-          className="btn-secondary"
-        >
-          {cancelLabel}
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={loading}
-          className={danger ? 'btn-danger' : 'btn-primary'}
-        >
-          {loading ? 'Please wait...' : confirmLabel}
-        </button>
       </div>
     </Modal>
   );

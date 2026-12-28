@@ -18,19 +18,28 @@ import {
   Plus,
 } from 'lucide-react';
 import { InstallAppButton } from './InstallAppButton';
+import { LanguageToggle } from './LanguageToggle';
+import { useLanguage } from '@/context/LanguageContext';
+import type { TranslationKey } from '@/lib/translations';
 
-const NAV_ITEMS = [
-  { href: '/', label: 'Dashboard', short: 'Home', icon: LayoutDashboard },
-  { href: '/billing', label: 'New Bill', short: 'Bill', icon: FilePlus2 },
-  { href: '/bills', label: 'Bill History', short: 'Bills', icon: ReceiptText },
-  { href: '/clients', label: 'Clients & Khata', short: 'Khata', icon: Users },
-  { href: '/items', label: 'Sabzi Master', short: 'Sabzi', icon: Sprout },
-  { href: '/expenses', label: 'Expenses', short: 'Expense', icon: Wallet },
-  { href: '/settings', label: 'Shop Settings', short: 'Settings', icon: Settings },
+const NAV_ITEMS: Array<{
+  href: string;
+  labelKey: TranslationKey;
+  shortKey: TranslationKey;
+  icon: typeof LayoutDashboard;
+}> = [
+  { href: '/', labelKey: 'navDashboard', shortKey: 'navDashboard', icon: LayoutDashboard },
+  { href: '/billing', labelKey: 'navNewBill', shortKey: 'navNewBill', icon: FilePlus2 },
+  { href: '/bills', labelKey: 'navBillsFull', shortKey: 'navHistory', icon: ReceiptText },
+  { href: '/clients', labelKey: 'navClientsFull', shortKey: 'navClients', icon: Users },
+  { href: '/items', labelKey: 'navItemsFull', shortKey: 'navItems', icon: Sprout },
+  { href: '/expenses', labelKey: 'navExpenses', shortKey: 'navExpenses', icon: Wallet },
+  { href: '/settings', labelKey: 'navSettingsFull', shortKey: 'navSettings', icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { lang, toggleLang, t } = useLanguage();
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [shopName, setShopName] = useState('H.S. Vegetable');
@@ -87,8 +96,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const getMobilePageTitle = (): string => {
+    if (pathname === '/') return t('dashTitle');
+    if (pathname.startsWith('/billing')) return t('navNewBill');
+    if (pathname.startsWith('/bills')) return t('navBillsFull');
+    if (pathname.startsWith('/clients/')) return t('khata');
+    if (pathname.startsWith('/clients')) return t('navClients');
+    if (pathname.startsWith('/items')) return t('navItems');
+    if (pathname.startsWith('/expenses')) return t('navExpenses');
+    if (pathname.startsWith('/settings')) return t('navSettings');
+    return shopName;
+  };
+
   return (
-    <div className="flex min-h-screen bg-surface">
+    <div className="flex min-h-screen w-full overflow-x-hidden bg-surface">
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={`no-print sticky top-0 hidden h-screen shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 md:flex ${
@@ -120,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {shopName}
                 </p>
                 <p className="truncate text-[11px] font-medium text-slate-500">
-                  Wholesale & Khata
+                  {t('wholesaleAndKhata')}
                 </p>
               </div>
             )}
@@ -138,17 +159,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        <div className="px-3 pt-4">
+        <div className="space-y-2.5 px-3 pt-4">
           <Link
             href="/billing"
             className={`btn-primary w-full ${
               collapsed ? 'px-0 py-2.5' : 'py-2.5'
             }`}
-            title="New Wholesale Bill"
+            title={t('navNewBill')}
           >
             <Plus className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>New Bill</span>}
+            {!collapsed && <span>{t('navNewBill')}</span>}
           </Link>
+
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="flex w-full items-center justify-center rounded-lg border border-slate-200 bg-slate-50 py-1.5 text-[11px] font-bold text-brand-700 hover:bg-brand-50"
+              title="Switch EN / ગુજરાતી"
+            >
+              {lang === 'en' ? 'ગુ' : 'EN'}
+            </button>
+          ) : (
+            <LanguageToggle fullWidth />
+          )}
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -159,12 +193,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                title={collapsed ? item.label : undefined}
+                title={collapsed ? t(item.labelKey) : undefined}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                   collapsed ? 'justify-center px-0' : ''
                 } ${
                   active
-                    ? 'bg-brand-50 text-brand-700 font-semibold'
+                    ? 'bg-brand-50 font-semibold text-brand-700'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
@@ -173,7 +207,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     active ? 'text-brand-600' : 'text-slate-400'
                   }`}
                 />
-                {!collapsed && <span className="truncate">{item.label}</span>}
+                {!collapsed && (
+                  <span className="truncate">{t(item.labelKey)}</span>
+                )}
               </Link>
             );
           })}
@@ -197,8 +233,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <>
               <InstallAppButton variant="sidebar" />
               <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-                <p className="font-semibold text-slate-700">Mandi Billing Pro</p>
-                <p>A4 / A5 Print • EN / ગુજરાતી</p>
+                <p className="font-semibold text-slate-700">
+                  {t('mandiBillingPro')}
+                </p>
+                <p>{t('printTagline')}</p>
               </div>
             </>
           )}
@@ -206,90 +244,85 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Top Bar */}
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:hidden">
-          <Link href="/" className="flex items-center gap-2 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+        {/* Sticky Mobile Top Header with Logo, Page Title & EN | ગુજરાતી Toggle */}
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur md:hidden">
+          <Link href="/" className="flex min-w-0 items-center gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
               <img
                 src="/logo.png?v=2"
                 alt={shopName}
                 className="h-full w-full object-contain p-0.5"
               />
             </span>
-            <span className="truncate text-sm font-bold text-slate-900">
-              {shopName}
-            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                {shopName}
+              </p>
+              <p className="truncate text-sm font-bold text-slate-900">
+                {getMobilePageTitle()}
+              </p>
+            </div>
           </Link>
-          <Link
-            href="/billing"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Bill
-          </Link>
+          <LanguageToggle compact />
         </header>
 
-        <main className="flex-1 px-4 pb-24 pt-5 sm:px-6 md:px-8 md:pb-10 md:pt-6">
+        <main className="flex-1 overflow-x-hidden px-3 pb-24 pt-4 sm:px-6 md:px-8 md:pb-6 md:pt-6">
           <div className="mx-auto w-full max-w-7xl">{children}</div>
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Fixed Mobile Bottom Navigation Bar (5 core tabs: Dashboard, New Bill, Clients, History, More) */}
       <nav
         className="no-print fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(15,23,42,0.06)] md:hidden"
         aria-label="Primary mobile navigation"
       >
         <Link
           href="/"
-          className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${
+          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold ${
             isActive('/') ? 'text-brand-600' : 'text-slate-500'
           }`}
         >
           <LayoutDashboard className="h-5 w-5" />
-          <span>Home</span>
-        </Link>
-
-        <Link
-          href="/clients"
-          className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${
-            isActive('/clients') ? 'text-brand-600' : 'text-slate-500'
-          }`}
-        >
-          <Users className="h-5 w-5" />
-          <span>Khata</span>
+          <span className="truncate max-w-full">{t('navDashboard')}</span>
         </Link>
 
         <Link
           href="/billing"
-          className="flex flex-col items-center justify-center py-1"
+          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-bold ${
+            isActive('/billing') ? 'text-brand-700' : 'text-slate-600'
+          }`}
         >
-          <span className="flex h-11 w-11 -mt-4 items-center justify-center rounded-full bg-brand-600 text-white shadow-md ring-4 ring-white">
+          <span className="-mt-4 flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-white shadow-md ring-4 ring-white">
             <Plus className="h-6 w-6" />
           </span>
-          <span
-            className={`mt-0.5 text-[10px] font-bold ${
-              isActive('/billing') ? 'text-brand-700' : 'text-slate-600'
-            }`}
-          >
-            Bill
-          </span>
+          <span className="truncate max-w-full">{t('navNewBill')}</span>
+        </Link>
+
+        <Link
+          href="/clients"
+          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold ${
+            isActive('/clients') ? 'text-brand-600' : 'text-slate-500'
+          }`}
+        >
+          <Users className="h-5 w-5" />
+          <span className="truncate max-w-full">{t('navClients')}</span>
         </Link>
 
         <Link
           href="/bills"
-          className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${
+          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold ${
             isActive('/bills') ? 'text-brand-600' : 'text-slate-500'
           }`}
         >
           <ReceiptText className="h-5 w-5" />
-          <span>Bills</span>
+          <span className="truncate max-w-full">{t('navHistory')}</span>
         </Link>
 
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${
+          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold ${
             isActive('/items') ||
             isActive('/expenses') ||
             isActive('/settings')
@@ -298,7 +331,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }`}
         >
           <MoreHorizontal className="h-5 w-5" />
-          <span>More</span>
+          <span className="truncate max-w-full">{t('navMore')}</span>
         </button>
       </nav>
 
@@ -313,21 +346,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <p className="text-sm font-bold text-slate-900">More Modules</p>
+              <p className="text-sm font-bold text-slate-900">
+                {t('moreModules')}
+              </p>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-                aria-label="Close menu"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
+                aria-label={t('close')}
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { href: '/items', label: 'Sabzi Master', icon: Sprout },
-                { href: '/expenses', label: 'Expenses', icon: Wallet },
-                { href: '/settings', label: 'Settings', icon: Settings },
+                { href: '/expenses', labelKey: 'navExpenses' as TranslationKey, icon: Wallet },
+                { href: '/items', labelKey: 'navItemsFull' as TranslationKey, icon: Sprout },
+                { href: '/settings', labelKey: 'navSettings' as TranslationKey, icon: Settings },
               ].map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
@@ -335,17 +370,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex flex-col items-center gap-2 rounded-xl border p-4 text-center text-xs font-semibold transition ${
+                    className={`flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center text-xs font-semibold transition ${
                       active
                         ? 'border-brand-300 bg-brand-50 text-brand-700'
                         : 'border-slate-200 bg-slate-50 text-slate-700'
                     }`}
                   >
                     <Icon className="h-5 w-5" />
-                    <span>{item.label}</span>
+                    <span>{t(item.labelKey)}</span>
                   </Link>
                 );
               })}
+            </div>
+            <div className="mt-4">
+              <InstallAppButton variant="card" />
             </div>
           </div>
         </div>

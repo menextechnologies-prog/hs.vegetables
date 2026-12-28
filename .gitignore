@@ -9,7 +9,7 @@
 /build
 
 # SQLite Local Data
-/data/
+data/
 *.db
 *.db-wal
 *.db-shm

@@ -2,23 +2,18 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  Search,
-  Plus,
-  Printer,
-  FileText,
-  Pencil,
-  Trash2,
-  Share2,
-} from 'lucide-react';
+import { Search, Plus, Printer, FileText, Pencil, Trash2, Share2 } from 'lucide-react';
 import type { BillDTO, FullBillViewDTO } from '@/types';
 import { formatDateDDMMYYYY, formatINR } from '@/lib/format';
 import { BillPreviewModal } from '@/components/BillPreviewModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/ToastProvider';
+import { useLanguage } from '@/context/LanguageContext';
+import { translatePaymentStatus } from '@/lib/translations';
 
 export default function BillsPage() {
   const { success, error } = useToast();
+  const { t } = useLanguage();
   const [bills, setBills] = useState<BillDTO[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -47,15 +42,15 @@ export default function BillsPage() {
       const json = await res.json();
       setBills(json.bills || []);
     } catch {
-      error('Could not load bills.');
+      error(t('networkError'));
     } finally {
       setLoading(false);
     }
-  }, [q, status, fromDate, toDate, error]);
+  }, [q, status, fromDate, toDate, error, t]);
 
   useEffect(() => {
-    const t = window.setTimeout(loadBills, 180);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(loadBills, 180);
+    return () => window.clearTimeout(timer);
   }, [loadBills]);
 
   const openBill = async (id: number, printPaper: 'A4' | 'A5' | null = null) => {
@@ -66,7 +61,7 @@ export default function BillsPage() {
       setAutoPrintPaper(printPaper);
       setPreviewBill(json.bill);
     } catch {
-      error('Could not open bill.');
+      error(t('networkError'));
     }
   };
 
@@ -79,16 +74,14 @@ export default function BillsPage() {
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        error(d.error || 'Could not delete bill.');
+        error(d.error || t('networkError'));
         return;
       }
-      success(
-        `Bill #${deleteTarget.billNumber} deleted & client Khata/crates recalculated.`
-      );
+      success(t('billDeletedToast'));
       setDeleteTarget(null);
       loadBills();
     } catch {
-      error('Network error.');
+      error(t('networkError'));
     } finally {
       setDeleting(false);
     }
@@ -104,45 +97,42 @@ export default function BillsPage() {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 overflow-x-hidden sm:space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Bill History
+          <h1 className="hidden text-2xl font-bold tracking-tight text-slate-900 md:block">
+            {t('billsTitle')}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Search, filter, view PDF, print (A4/A5), share on WhatsApp, edit, or delete bills.
-          </p>
+          <p className="text-sm text-slate-500">{t('billsSubtitle')}</p>
         </div>
-        <Link href="/billing" className="btn-primary self-start sm:self-auto">
-          <Plus className="h-4 w-4" /> New Bill
+        <Link href="/billing" className="btn-primary w-full sm:w-auto">
+          <Plus className="h-4 w-4" /> {t('navNewBill')}
         </Link>
       </div>
 
       {/* Filters */}
-      <div className="card p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="relative lg:col-span-2">
+      <div className="card p-3.5 sm:p-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
+          <div className="relative col-span-2 lg:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               className="input-base pl-9"
-              placeholder="Search bill no., customer name, mobile..."
+              placeholder={t('searchBillsPlaceholder')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
 
           <select
-            className="input-base"
+            className="input-base col-span-2 sm:col-span-1"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            aria-label="Filter by payment status"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="Cash">Cash</option>
-            <option value="Baki">Baki (Udhar)</option>
-            <option value="Partial">Partial</option>
+            <option value="ALL">{t('allStatuses')}</option>
+            <option value="Cash">{t('statusCash')}</option>
+            <option value="Baki">{t('statusBakiFull')}</option>
+            <option value="Partial">{t('statusPartial')}</option>
           </select>
 
           <input
@@ -150,14 +140,14 @@ export default function BillsPage() {
             className="input-base"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            aria-label="From date"
+            aria-label={t('from')}
           />
           <input
             type="date"
             className="input-base"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            aria-label="To date"
+            aria-label={t('to')}
           />
         </div>
 
@@ -173,43 +163,43 @@ export default function BillsPage() {
               }}
               className="text-xs font-semibold text-slate-500 underline hover:text-slate-800"
             >
-              Clear filters
+              {t('clearFilters')}
             </button>
           </div>
         )}
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="card p-3.5">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+        <div className="card p-3 sm:p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">
-            Matching Bills
+            {t('matchingBills')}
           </p>
           <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900">
             {bills.length}
           </p>
         </div>
-        <div className="card p-3.5">
+        <div className="card p-3 sm:p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">
-            Total Billed
+            {t('totalBilled')}
           </p>
-          <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900">
+          <p className="mt-0.5 truncate text-lg font-bold tabular-nums text-slate-900">
             {formatINR(totals.sales)}
           </p>
         </div>
-        <div className="card p-3.5">
+        <div className="card p-3 sm:p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">
-            Collected (Cash/Paid)
+            {t('collectedPaid')}
           </p>
-          <p className="mt-0.5 text-lg font-bold tabular-nums text-brand-700">
+          <p className="mt-0.5 truncate text-lg font-bold tabular-nums text-emerald-700">
             {formatINR(totals.paid)}
           </p>
         </div>
-        <div className="card p-3.5">
+        <div className="card p-3 sm:p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">
-            Remaining Baki
+            {t('remainingBaki')}
           </p>
-          <p className="mt-0.5 text-lg font-bold tabular-nums text-rose-700">
+          <p className="mt-0.5 truncate text-lg font-bold tabular-nums text-red-700">
             {formatINR(totals.baki)}
           </p>
         </div>
@@ -221,26 +211,26 @@ export default function BillsPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th className="px-4 py-3">Bill No</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Grand Total</th>
-                <th className="px-4 py-3 text-right">Baki</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3">{t('billNo')}</th>
+                <th className="px-4 py-3">{t('date')}</th>
+                <th className="px-4 py-3">{t('clientLabel')}</th>
+                <th className="px-4 py-3">{t('status')}</th>
+                <th className="px-4 py-3 text-right">{t('grandTotal')}</th>
+                <th className="px-4 py-3 text-right">{t('statusBaki')}</th>
+                <th className="px-4 py-3 text-right">{t('actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && bills.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
-                    Loading bills...
+                    {t('loadingBills')}
                   </td>
                 </tr>
               ) : bills.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
-                    No bills found.
+                    {t('noBillsFound')}
                   </td>
                 </tr>
               ) : (
@@ -257,10 +247,12 @@ export default function BillsPage() {
                         href={`/clients/${bill.clientId}`}
                         className="font-semibold text-slate-900 hover:text-brand-700"
                       >
-                        {bill.client?.name || 'Unknown'}
+                        {bill.client?.name || '—'}
                       </Link>
                       {bill.client?.city && (
-                        <p className="text-xs text-slate-400">{bill.client.city}</p>
+                        <p className="text-xs text-slate-400">
+                          {bill.client.city}
+                        </p>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -269,17 +261,17 @@ export default function BillsPage() {
                           bill.paymentStatus === 'Cash'
                             ? 'bg-emerald-100 text-emerald-800'
                             : bill.paymentStatus === 'Baki'
-                            ? 'bg-rose-100 text-rose-800'
+                            ? 'bg-red-100 text-red-700'
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {bill.paymentStatus}
+                        {translatePaymentStatus(bill.paymentStatus, t)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
                       {formatINR(bill.grandTotal)}
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-rose-700">
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-red-700">
                       {bill.remainingAmount > 0
                         ? formatINR(bill.remainingAmount)
                         : '—'}
@@ -290,15 +282,13 @@ export default function BillsPage() {
                           type="button"
                           onClick={() => openBill(bill.id, null)}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                          title="View PDF & WhatsApp"
                         >
-                          <FileText className="h-3.5 w-3.5" /> PDF
+                          <FileText className="h-3.5 w-3.5" /> {t('pdf')}
                         </button>
                         <button
                           type="button"
                           onClick={() => openBill(bill.id, 'A5')}
                           className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
-                          title="Quick Print A5"
                         >
                           A5
                         </button>
@@ -306,22 +296,19 @@ export default function BillsPage() {
                           type="button"
                           onClick={() => openBill(bill.id, 'A4')}
                           className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
-                          title="Quick Print A4"
                         >
                           A4
                         </button>
                         <Link
                           href={`/billing?editId=${bill.id}`}
                           className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                          title="Edit Bill"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Link>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(bill)}
-                          className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                          title="Delete Bill"
+                          className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -339,17 +326,17 @@ export default function BillsPage() {
       <div className="space-y-3 md:hidden">
         {loading && bills.length === 0 ? (
           <div className="card p-6 text-center text-sm text-slate-500">
-            Loading bills...
+            {t('loadingBills')}
           </div>
         ) : bills.length === 0 ? (
           <div className="card p-6 text-center text-sm text-slate-500">
-            No matching bills.
+            {t('noBillsFound')}
           </div>
         ) : (
           bills.map((bill) => (
             <div key={bill.id} className="card p-4">
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-slate-900">
                       #{bill.billNumber}
@@ -359,58 +346,61 @@ export default function BillsPage() {
                         bill.paymentStatus === 'Cash'
                           ? 'bg-emerald-100 text-emerald-800'
                           : bill.paymentStatus === 'Baki'
-                          ? 'bg-rose-100 text-rose-800'
+                          ? 'bg-red-100 text-red-700'
                           : 'bg-amber-100 text-amber-800'
                       }`}
                     >
-                      {bill.paymentStatus}
+                      {translatePaymentStatus(bill.paymentStatus, t)}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-700">
-                    {bill.client?.name || 'Unknown'}
+                  <p className="mt-0.5 truncate text-sm font-semibold text-slate-800">
+                    {bill.client?.name || '—'}
                   </p>
                   <p className="text-xs text-slate-400">
                     {formatDateDDMMYYYY(bill.billDate)}
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p className="text-base font-bold tabular-nums text-slate-900">
                     {formatINR(bill.grandTotal)}
                   </p>
                   {bill.remainingAmount > 0 && (
-                    <p className="text-xs font-semibold tabular-nums text-rose-700">
-                      Baki: {formatINR(bill.remainingAmount)}
+                    <p className="text-xs font-semibold tabular-nums text-red-700">
+                      {t('statusBaki')}: {formatINR(bill.remainingAmount)}
                     </p>
                   )}
                 </div>
               </div>
-              <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
+              <div className="mt-3 grid grid-cols-5 gap-1.5 border-t border-slate-100 pt-3">
                 <button
                   type="button"
                   onClick={() => openBill(bill.id, null)}
-                  className="btn-primary flex-1 py-1.5 text-xs"
+                  className="btn-primary col-span-2 px-2 text-xs"
                 >
-                  <Share2 className="h-3.5 w-3.5" /> PDF / WhatsApp
+                  <Share2 className="h-3.5 w-3.5" /> {t('pdf')}
                 </button>
                 <button
                   type="button"
                   onClick={() => openBill(bill.id, 'A5')}
-                  className="btn-secondary px-3 py-1.5 text-xs"
+                  className="btn-secondary col-span-1 px-2 text-xs"
+                  title={t('printA5')}
                 >
-                  <Printer className="h-3.5 w-3.5" />
+                  <Printer className="h-4 w-4" />
                 </button>
                 <Link
                   href={`/billing?editId=${bill.id}`}
-                  className="btn-secondary px-3 py-1.5 text-xs"
+                  className="btn-secondary col-span-1 px-2 text-xs"
+                  title={t('edit')}
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <Pencil className="h-4 w-4" />
                 </Link>
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(bill)}
-                  className="btn-secondary px-3 py-1.5 text-xs text-rose-600"
+                  className="btn-secondary col-span-1 px-2 text-xs text-red-600"
+                  title={t('delete')}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -430,9 +420,9 @@ export default function BillsPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={`Delete Bill #${deleteTarget?.billNumber || ''}`}
-        message="Deleting this bill will automatically remove its linked Udhar ledger entry and crate record, recalculating the client's Khata balance and pending crates."
-        confirmLabel="Delete Bill"
+        title={`${t('deleteBillTitle')} #${deleteTarget?.billNumber || ''}`}
+        message={t('deleteBillMsg')}
+        confirmLabel={t('deleteBillBtn')}
         loading={deleting}
         onConfirm={confirmDelete}
         onClose={() => setDeleteTarget(null)}

@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Save, Store, Smartphone } from 'lucide-react';
+import { Save, Store, Smartphone, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 import { InstallAppButton } from '@/components/InstallAppButton';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function SettingsPage() {
   const { success, error } = useToast();
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -40,9 +42,9 @@ export default function SettingsPage() {
           setPreviewBillNo(data.previewNextBillNumber);
         }
       })
-      .catch(() => error('Could not load settings.'))
+      .catch(() => error(t('networkError')))
       .finally(() => setLoading(false));
-  }, [error]);
+  }, [error, t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,9 +65,9 @@ export default function SettingsPage() {
           showLogoOnBill,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        error(data.error || 'Could not save settings.');
+        error(data.error || t('networkError'));
         return;
       }
       setPreviewBillNo(data.previewNextBillNumber);
@@ -74,9 +76,9 @@ export default function SettingsPage() {
           detail: { shopName: data.settings.shopName },
         })
       );
-      success('Shop settings saved! All bills will use the updated header.');
+      success(t('settingsSaved'));
     } catch {
-      error('Network error while saving settings.');
+      error(t('networkError'));
     } finally {
       setSaving(false);
     }
@@ -85,33 +87,34 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="card p-10 text-center text-sm text-slate-500">
-        Loading shop settings...
+        {t('loadingSettings')}
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 overflow-x-hidden sm:space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Shop Settings
+        <h1 className="hidden text-2xl font-bold tracking-tight text-slate-900 md:block">
+          {t('settingsTitle')}
         </h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          Configure your shop identity — dynamically displayed on every bill PDF, A4/A5 print, and Khata statement.
-        </p>
+        <p className="text-sm text-slate-500">{t('settingsSubtitle')}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <form onSubmit={handleSubmit} className="card space-y-4 p-6 lg:col-span-7">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <form
+          onSubmit={handleSubmit}
+          className="card space-y-4 p-4 sm:p-6 lg:col-span-7"
+        >
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <Store className="h-5 w-5 text-brand-600" />
             <h2 className="text-base font-bold text-slate-900">
-              Shop Profile & Invoice Defaults
+              {t('shopProfileHeading')}
             </h2>
           </div>
 
           <div>
-            <label className="label-base">Shop Name *</label>
+            <label className="label-base">{t('shopNameLabel')} *</label>
             <input
               type="text"
               className="input-base font-semibold"
@@ -122,32 +125,32 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label className="label-base">Shop Subtitle / Department</label>
+            <label className="label-base">{t('shopSubtitleLabel')}</label>
             <input
               type="text"
               className="input-base"
-              placeholder="e.g., Wholesale Vegetable Merchant & Commission Agent"
+              placeholder={t('shopSubtitlePlaceholder')}
               value={shopSubtitle}
               onChange={(e) => setShopSubtitle(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="label-base">Address</label>
+            <label className="label-base">{t('addressLabel')}</label>
             <textarea
               className="input-base min-h-[76px]"
-              placeholder="Shop No., APMC Market Yard, City..."
+              placeholder={t('addressPlaceholder')}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="label-base">Contact Mobile Numbers</label>
+            <label className="label-base">{t('mobilesLabel')}</label>
             <input
               type="text"
               className="input-base"
-              placeholder="e.g., 98250 12345, 98250 67890"
+              placeholder={t('mobilesPlaceholder')}
               value={mobiles}
               onChange={(e) => setMobiles(e.target.value)}
             />
@@ -155,33 +158,34 @@ export default function SettingsPage() {
 
           <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
             <div>
-              <label className="label-base">Bill Number Prefix (Optional)</label>
+              <label className="label-base">{t('billPrefixLabel')}</label>
               <input
                 type="text"
                 className="input-base"
-                placeholder="e.g., HSV- (leave blank for 1001)"
+                placeholder={t('billPrefixPlaceholder')}
                 value={billPrefix}
                 onChange={(e) => setBillPrefix(e.target.value)}
               />
             </div>
             <div>
-              <label className="label-base">Next Bill Number</label>
+              <label className="label-base">{t('nextBillNumberLabel')}</label>
               <input
                 type="number"
+                inputMode="numeric"
                 min="1"
-                className="input-base tabular-nums font-semibold"
+                className="input-base font-semibold tabular-nums"
                 value={nextBillNumber}
                 onChange={(e) => setNextBillNumber(e.target.value)}
               />
               <p className="mt-1 text-[11px] text-slate-500">
-                Next generated bill: <strong>{previewBillNo}</strong>
+                {t('nextGeneratedBill')}: <strong>{previewBillNo}</strong>
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="label-base">Default Bill Language</label>
+              <label className="label-base">{t('defaultBillLangLabel')}</label>
               <select
                 className="input-base"
                 value={defaultLanguage}
@@ -194,7 +198,7 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="label-base">Default Print / PDF Paper Size</label>
+              <label className="label-base">{t('defaultPaperSizeLabel')}</label>
               <select
                 className="input-base"
                 value={defaultPaperSize}
@@ -209,40 +213,48 @@ export default function SettingsPage() {
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
-            <label className="flex cursor-pointer items-start gap-3">
+            <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
                 checked={showLogoOnBill}
                 onChange={(e) => setShowLogoOnBill(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                className="mt-1 h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
               <span>
                 <span className="block text-sm font-semibold text-slate-900">
-                  Show shop logo on Bill PDF & Print header
+                  {t('showLogoOnBillLabel')}
                 </span>
                 <span className="block text-xs text-slate-500">
-                  Off by default to keep the traditional text-only mandi bill layout.
+                  {t('showLogoOnBillHint')}
                 </span>
               </span>
             </label>
           </div>
 
           <div className="pt-2">
-            <button type="submit" disabled={saving} className="btn-primary">
-              <Save className="h-4 w-4" />
-              {saving ? 'Saving...' : 'Save Settings'}
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary w-full sm:w-auto"
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              {saving ? t('saving') : t('saveSettingsBtn')}
             </button>
           </div>
         </form>
 
-        {/* Live Header Preview */}
-        <div className="lg:col-span-5">
-          <div className="card p-5">
+        {/* Live Header Preview & Install Card */}
+        <div className="space-y-4 lg:col-span-5">
+          <div className="card p-4 sm:p-5">
             <h3 className="text-sm font-bold text-slate-900">
-              Live Bill Header Preview
+              {t('liveHeaderPreview')}
             </h3>
             <p className="mb-4 text-xs text-slate-500">
-              How the top frame appears on every A4/A5 bill & statement.
+              {t('liveHeaderPreviewDesc')}
             </p>
 
             <div
@@ -276,19 +288,16 @@ export default function SettingsPage() {
             </div>
 
             <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-              <p className="font-semibold text-slate-800">Quick Tip</p>
-              <p className="mt-1">
-                You can still switch between <strong>English / ગુજરાતી</strong> and{' '}
-                <strong>A5 / A4</strong> right inside any bill preview before printing or sending on WhatsApp.
-              </p>
+              <p className="font-semibold text-slate-800">{t('quickTip')}</p>
+              <p className="mt-1">{t('quickTipBody')}</p>
             </div>
           </div>
 
-          <div className="card mt-5 space-y-3 p-5">
+          <div className="card space-y-3 p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <Smartphone className="h-4 w-4 text-brand-600" />
               <h3 className="text-sm font-bold text-slate-900">
-                Install App (PWA)
+                {t('installAppHeading')}
               </h3>
             </div>
             <InstallAppButton variant="card" />

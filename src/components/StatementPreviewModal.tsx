@@ -20,6 +20,7 @@ import {
 } from '@/lib/pdf-export';
 import { getStatementPdfFilename } from '@/lib/format';
 import { useToast } from './ToastProvider';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface StatementPreviewModalProps {
   open: boolean;
@@ -33,7 +34,8 @@ export function StatementPreviewModal({
   onClose,
 }: StatementPreviewModalProps) {
   const { success, error } = useToast();
-  const [language, setLanguage] = useState<BillLanguage>('en');
+  const { lang: appLang, t } = useLanguage();
+  const [language, setLanguage] = useState<BillLanguage>(appLang);
   const [busy, setBusy] = useState<string | null>(null);
   const [printRoot, setPrintRoot] = useState<HTMLElement | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -47,9 +49,9 @@ export function StatementPreviewModal({
 
   useEffect(() => {
     if (detail && open) {
-      setLanguage(detail.settings.defaultLanguage || 'en');
+      setLanguage(appLang || detail.settings.defaultLanguage || 'en');
     }
-  }, [detail, open]);
+  }, [detail, open, appLang]);
 
   useEffect(() => {
     if (!open || !detail) return;
@@ -151,10 +153,10 @@ export function StatementPreviewModal({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">
-              Khata Statement — {detail.client.name}
+              {t('khataStatement')} — {detail.client.name}
             </h2>
             <p className="truncate text-xs text-slate-500">
-              {pages.length} page(s) • A4 • {filename}
+              {pages.length} {t('pagesLabel')} • A4 • {filename}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -190,7 +192,7 @@ export function StatementPreviewModal({
               ) : (
                 <Download className="h-3.5 w-3.5" />
               )}
-              Download PDF
+              {t('downloadPdfBtn')}
             </button>
             <button
               type="button"
@@ -199,7 +201,7 @@ export function StatementPreviewModal({
               className="btn-secondary px-3 py-1.5 text-xs"
             >
               <Printer className="h-3.5 w-3.5" />
-              Print A4
+              {t('printA4')}
             </button>
             <button
               type="button"
@@ -212,7 +214,7 @@ export function StatementPreviewModal({
               ) : (
                 <Share2 className="h-3.5 w-3.5" />
               )}
-              WhatsApp
+              {t('whatsapp')}
             </button>
             <button
               type="button"

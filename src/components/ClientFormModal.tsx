@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2, AlertCircle } from 'lucide-react';
 import { Modal } from './Modal';
 import type { ClientDTO } from '@/types';
 import { useToast } from './ToastProvider';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface ClientFormModalProps {
   open: boolean;
@@ -19,6 +21,9 @@ export function ClientFormModal({
   client = null,
 }: ClientFormModalProps) {
   const { success, error } = useToast();
+  const { t } = useLanguage();
+  const wasOpenRef = useRef(false);
+
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [city, setCity] = useState('');
@@ -26,30 +31,38 @@ export function ClientFormModal({
   const [openingPendingCrates, setOpeningPendingCrates] = useState('0');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    if (client) {
-      setName(client.name);
-      setMobile(client.mobile);
-      setCity(client.city);
-      setOpeningBalance(String(client.openingBalance ?? 0));
-      setOpeningPendingCrates(String(client.openingPendingCrates ?? 0));
-      setNotes(client.notes || '');
-    } else {
-      setName('');
-      setMobile('');
-      setCity('');
-      setOpeningBalance('0');
-      setOpeningPendingCrates('0');
-      setNotes('');
+    if (open && !wasOpenRef.current) {
+      if (client) {
+        setName(client.name);
+        setMobile(client.mobile);
+        setCity(client.city);
+        setOpeningBalance(String(client.openingBalance ?? 0));
+        setOpeningPendingCrates(String(client.openingPendingCrates ?? 0));
+        setNotes(client.notes || '');
+      } else {
+        setName('');
+        setMobile('');
+        setCity('');
+        setOpeningBalance('0');
+        setOpeningPendingCrates('0');
+        setNotes('');
+      }
+      setFormError(null);
+      setSaving(false);
     }
+    wasOpenRef.current = open;
   }, [open, client]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!name.trim()) {
-      error('Please enter client name.');
+      const msg = `${t('clientName')} *`;
+      setFormError(msg);
+      error(msg);
       return;
     }
 
@@ -69,16 +82,19 @@ export function ClientFormModal({
           notes: notes.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        error(data.error || 'Could not save client.');
+        const msg = data.error || t('networkError');
+        setFormError(msg);
+        error(msg);
         return;
       }
-      success(client ? 'Client updated.' : 'Client added.');
+      success(client ? t('clientUpdated') : t('clientSaved'));
       onSaved(data.client);
       onClose();
     } catch {
-      error('Network error while saving client.');
+      setFormError(t('networkError'));
+      error(t('networkError'));
     } finally {
       setSaving(false);
     }
@@ -88,66 +104,100 @@ export function ClientFormModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={client ? 'Edit Client Profile' : 'New Client Profile'}
-      subtitle="Add customer details, opening balance (aagla baki), and opening pending crates."
+      title={client ? t('editClientTitle') : t('newClientTitle')}
+      subtitle={t('clientModalSubtitle')}
       maxWidth="md"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="btn-secondary flex-1 sm:flex-none"
+          >
+            {t('cancel')}
+          </button>
+          <button
+            type="submit"
+            form="client-form"
+            disabled={saving}
+            className="btn-primary flex-1 sm:flex-none"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {saving
+              ? t('saving')
+              : client
+              ? t('saveChanges')
+              : t('addClientBtn')}
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="client-form" onSubmit={handleSubmit} className="space-y-4">
+        {formError && (
+          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+
         <div>
-          <label className="label-base">Client Name *</label>
+          <label className="label-base">{t('clientName')} *</label>
           <input
             type="text"
             className="input-base"
-            placeholder="e.g., Rameshbhai Patel"
+            placeholder="Rameshbhai Patel"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            autoFocus
           />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="label-base">Mobile Number</label>
+            <label className="label-base">{t('mobileNumber')}</label>
             <input
               type="tel"
+              inputMode="tel"
               className="input-base"
-              placeholder="10-digit WhatsApp no."
+              placeholder="9825012345"
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
               maxLength={15}
             />
           </div>
           <div>
-            <label className="label-base">City / Area</label>
+            <label className="label-base">{t('cityArea')}</label>
             <input
               type="text"
               className="input-base"
-              placeholder="e.g., Surat / Navsari"
+              placeholder="Surat / Navsari"
               value={city}
               onChange={(e) => setCity(e.target.value)}
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="label-base">Opening Balance (₹)</label>
+            <label className="label-base">{t('openingBalance')}</label>
             <input
               type="number"
+              inputMode="decimal"
               step="0.01"
               className="input-base tabular-nums"
               value={openingBalance}
               onChange={(e) => setOpeningBalance(e.target.value)}
             />
             <p className="mt-1 text-[11px] text-slate-500">
-              Positive = Udhar (client owes you).
+              {t('openingBalanceHint')}
             </p>
           </div>
           <div>
-            <label className="label-base">Opening Pending Crates</label>
+            <label className="label-base">{t('openingPendingCrates')}</label>
             <input
               type="number"
+              inputMode="numeric"
               step="1"
               className="input-base tabular-nums"
               value={openingPendingCrates}
@@ -157,27 +207,15 @@ export function ClientFormModal({
         </div>
 
         <div>
-          <label className="label-base">Notes (Optional)</label>
+          <label className="label-base">
+            {t('notes')} ({t('optional')})
+          </label>
           <textarea
-            className="input-base min-h-[68px]"
-            placeholder="Shop address, reference, or credit notes..."
+            className="input-base min-h-[72px]"
+            placeholder={t('notesPlaceholderClient')}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="btn-secondary"
-          >
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} className="btn-primary">
-            {saving ? 'Saving...' : client ? 'Save Changes' : 'Add Client'}
-          </button>
         </div>
       </form>
     </Modal>

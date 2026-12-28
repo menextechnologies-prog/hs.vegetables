@@ -5,6 +5,8 @@ import { X, Loader2, AlertCircle } from 'lucide-react';
 import type { ClientDTO } from '@/types';
 import { formatINR, getTodayISO } from '@/lib/format';
 import { useToast } from './ToastProvider';
+import { useLanguage } from '@/context/LanguageContext';
+import { translatePaymentMode } from '@/lib/translations';
 
 interface JamaModalProps {
   open: boolean;
@@ -24,6 +26,7 @@ export function JamaModal({
   defaultType = 'JAMA',
 }: JamaModalProps) {
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
   const wasOpenRef = useRef(false);
 
   const [clientId, setClientId] = useState<string>('');
@@ -35,8 +38,6 @@ export function JamaModal({
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Only reset form fields when modal transitions from closed -> open,
-  // never when parent re-renders with a new client object reference.
   useEffect(() => {
     if (open && !wasOpenRef.current) {
       setClientId(
@@ -57,7 +58,6 @@ export function JamaModal({
     wasOpenRef.current = open;
   }, [open, fixedClient, clients, defaultType]);
 
-  // Keep clientId synced if fixedClient changes while closed/opening without wiping inputs
   useEffect(() => {
     if (open && fixedClient && !clientId) {
       setClientId(String(fixedClient.id));
@@ -99,37 +99,27 @@ export function JamaModal({
       : parseInt(clientId, 10);
 
     if (!Number.isInteger(numericClientId) || numericClientId <= 0) {
-      const msg = 'Please select a client.';
-      setFormError(msg);
-      toastError(msg);
+      setFormError(t('errSelectClient'));
+      toastError(t('errSelectClient'));
       return;
     }
 
     const parsedAmount = Number(String(amount).trim());
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      const msg = 'Please enter a valid amount greater than ₹0.';
-      setFormError(msg);
-      toastError(msg);
+      setFormError(t('errValidAmount'));
+      toastError(t('errValidAmount'));
       return;
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      const msg = 'Please select a valid date.';
-      setFormError(msg);
-      toastError(msg);
+      setFormError(t('errValidDate'));
+      toastError(t('errValidDate'));
       return;
     }
 
     setSaving(true);
     try {
-      const payload: {
-        clientId: number;
-        date: string;
-        type: 'JAMA' | 'UDHAR';
-        amount: number;
-        paymentMode?: 'Cash' | 'UPI' | 'Bank' | 'Other' | null;
-        notes: string;
-      } = {
+      const payload = {
         clientId: numericClientId,
         date,
         type,
@@ -146,7 +136,7 @@ export function JamaModal({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data.error || 'Failed to save ledger entry. Please try again.';
+        const msg = data.error || t('networkError');
         setFormError(msg);
         toastError(msg);
         return;
@@ -154,16 +144,15 @@ export function JamaModal({
 
       success(
         type === 'JAMA'
-          ? `Jama of ${formatINR(parsedAmount)} saved.`
-          : `Udhar of ${formatINR(parsedAmount)} saved.`
+          ? `${t('jama')} ${formatINR(parsedAmount)} ✓`
+          : `${t('udhar')} ${formatINR(parsedAmount)} ✓`
       );
 
       await Promise.resolve(onSaved());
       onClose();
     } catch {
-      const msg = 'Network error while saving entry. Please check your connection.';
-      setFormError(msg);
-      toastError(msg);
+      setFormError(t('networkError'));
+      toastError(t('networkError'));
     } finally {
       setSaving(false);
     }
@@ -183,7 +172,6 @@ export function JamaModal({
         className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Fixed Header with Title, Close & Jama/Udhar Toggle */}
         <div className="shrink-0 border-b border-slate-200 bg-white px-4 pb-3 pt-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -191,12 +179,12 @@ export function JamaModal({
                 id="ledger-modal-title"
                 className="truncate text-base font-bold text-slate-900 sm:text-lg"
               >
-                Add Ledger Entry
+                {t('addLedgerEntryTitle')}
               </h2>
               <p className="mt-0.5 truncate text-xs text-slate-500">
                 {activeClient ? (
                   <>
-                    {activeClient.name} • Pending:{' '}
+                    {activeClient.name} • {t('totalPendingBalance')}:{' '}
                     <span
                       className={`font-semibold tabular-nums ${
                         activeBalance > 0
@@ -210,7 +198,7 @@ export function JamaModal({
                     </span>
                   </>
                 ) : (
-                  'Select a client to update their Khata ledger.'
+                  t('selectClientLedger')
                 )}
               </p>
             </div>
@@ -218,52 +206,49 @@ export function JamaModal({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-              aria-label="Close modal"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+              aria-label={t('close')}
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          {/* Clickable Jama (Green) / Udhar (Red) Tabs */}
           <div className="mt-3 grid grid-cols-2 gap-2" role="tablist">
             <button
               type="button"
               role="tab"
               aria-selected={type === 'JAMA'}
               onClick={() => handleTypeSwitch('JAMA')}
-              className={`rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
+              className={`min-h-[44px] rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
                 type === 'JAMA'
                   ? 'border border-emerald-600 bg-emerald-600 text-white shadow-sm'
                   : 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
               }`}
             >
-              Jama (Received)
+              {t('jamaReceived')}
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={type === 'UDHAR'}
               onClick={() => handleTypeSwitch('UDHAR')}
-              className={`rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-red-500/40 ${
+              className={`min-h-[44px] rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-red-500/40 ${
                 type === 'UDHAR'
                   ? 'border border-red-600 bg-red-600 text-white shadow-sm'
                   : 'border border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
               }`}
             >
-              Udhar (Debit)
+              {t('udharDebit')}
             </button>
           </div>
         </div>
 
-        {/* Form wraps scrollable body + sticky footer so Enter & submit always work */}
         <form
           id="ledger-entry-form"
           onSubmit={handleSubmit}
           noValidate
           className="flex min-h-0 flex-1 flex-col"
         >
-          {/* Scrollable Middle Form Body */}
           <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-6">
             {formError && (
               <div
@@ -278,7 +263,7 @@ export function JamaModal({
             {!fixedClient && (
               <div>
                 <label htmlFor="ledger-client" className="label-base">
-                  Client *
+                  {t('clientLabel')} *
                 </label>
                 <select
                   id="ledger-client"
@@ -289,11 +274,11 @@ export function JamaModal({
                     setFormError(null);
                   }}
                 >
-                  <option value="">-- Select Client --</option>
+                  <option value="">{t('selectClientOpt')}</option>
                   {clients.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
-                      {c.city ? ` (${c.city})` : ''} — Bal:{' '}
+                      {c.city ? ` (${c.city})` : ''} —{' '}
                       {formatINR(c.summary?.currentBalance ?? 0)}
                     </option>
                   ))}
@@ -304,7 +289,7 @@ export function JamaModal({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="ledger-date" className="label-base">
-                  Date *
+                  {t('date')} *
                 </label>
                 <input
                   id="ledger-date"
@@ -320,7 +305,7 @@ export function JamaModal({
               </div>
               <div>
                 <label htmlFor="ledger-amount" className="label-base">
-                  Amount (₹) *
+                  {t('amountRs')} *
                 </label>
                 <input
                   id="ledger-amount"
@@ -328,7 +313,7 @@ export function JamaModal({
                   inputMode="decimal"
                   step="0.01"
                   min="0.01"
-                  className={`input-base tabular-nums font-bold ${
+                  className={`input-base font-bold tabular-nums ${
                     type === 'JAMA'
                       ? 'focus:border-emerald-600 focus:ring-emerald-600/20'
                       : 'focus:border-red-600 focus:ring-red-600/20'
@@ -344,45 +329,47 @@ export function JamaModal({
               </div>
             </div>
 
-            {/* Live balance preview */}
-            {Number.isFinite(Number(amount)) && Number(amount) > 0 && activeClient && (
-              <div
-                className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-semibold ${
-                  type === 'JAMA'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-red-200 bg-red-50 text-red-700'
-                }`}
-              >
-                <span>
-                  {type === 'JAMA' ? 'Balance After Jama' : 'Balance After Udhar'}
-                </span>
-                <span className="text-sm font-bold tabular-nums">
-                  {formatINR(
+            {Number.isFinite(Number(amount)) &&
+              Number(amount) > 0 &&
+              activeClient && (
+                <div
+                  className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-semibold ${
                     type === 'JAMA'
-                      ? activeBalance - Number(amount)
-                      : activeBalance + Number(amount)
-                  )}
-                </span>
-              </div>
-            )}
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-red-200 bg-red-50 text-red-700'
+                  }`}
+                >
+                  <span>
+                    {type === 'JAMA'
+                      ? t('balanceAfterJama')
+                      : t('balanceAfterUdhar')}
+                  </span>
+                  <span className="text-sm font-bold tabular-nums">
+                    {formatINR(
+                      type === 'JAMA'
+                        ? activeBalance - Number(amount)
+                        : activeBalance + Number(amount)
+                    )}
+                  </span>
+                </div>
+              )}
 
-            {/* Payment Mode shown only for Jama */}
             {type === 'JAMA' && (
               <div>
-                <label className="label-base">Payment Mode</label>
+                <label className="label-base">{t('paymentMode')}</label>
                 <div className="grid grid-cols-4 gap-2">
                   {(['Cash', 'UPI', 'Bank', 'Other'] as const).map((mode) => (
                     <button
                       key={mode}
                       type="button"
                       onClick={() => setPaymentMode(mode)}
-                      className={`rounded-lg border py-2 text-xs font-semibold transition ${
+                      className={`min-h-[44px] rounded-lg border py-2 text-xs font-semibold transition md:min-h-[38px] ${
                         paymentMode === mode
                           ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                       }`}
                     >
-                      {mode}
+                      {translatePaymentMode(mode, t)}
                     </button>
                   ))}
                 </div>
@@ -391,7 +378,7 @@ export function JamaModal({
 
             <div>
               <label htmlFor="ledger-notes" className="label-base">
-                Notes (Optional)
+                {t('notes')} ({t('optional')})
               </label>
               <input
                 id="ledger-notes"
@@ -399,8 +386,8 @@ export function JamaModal({
                 className="input-base"
                 placeholder={
                   type === 'JAMA'
-                    ? 'e.g., GPay ref, cash received in mandi'
-                    : 'e.g., Old khata balance / manual udhar'
+                    ? t('notesPlaceholderJama')
+                    : t('notesPlaceholderUdhar')
                 }
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
@@ -408,7 +395,6 @@ export function JamaModal({
             </div>
           </div>
 
-          {/* Sticky Bottom Footer — always visible above mobile keyboard */}
           <div className="sticky bottom-0 shrink-0 border-t border-slate-200 bg-white p-3">
             <div className="flex items-center justify-end gap-2">
               <button
@@ -417,12 +403,12 @@ export function JamaModal({
                 disabled={saving}
                 className="btn-secondary flex-1 sm:flex-none"
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none ${
+                className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none md:min-h-[38px] ${
                   type === 'JAMA'
                     ? 'bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/40'
                     : 'bg-red-600 hover:bg-red-700 focus:ring-red-500/40'
@@ -430,10 +416,10 @@ export function JamaModal({
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {saving
-                  ? 'Saving...'
+                  ? t('saving')
                   : type === 'JAMA'
-                  ? 'Save Jama'
-                  : 'Save Udhar'}
+                  ? t('saveJama')
+                  : t('saveUdhar')}
               </button>
             </div>
           </div>

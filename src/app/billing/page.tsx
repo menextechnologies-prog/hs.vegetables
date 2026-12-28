@@ -1,6 +1,13 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -14,6 +21,7 @@ import {
   RotateCcw,
   ArrowLeft,
   Package,
+  Loader2,
 } from 'lucide-react';
 import type { ClientDTO, FullBillViewDTO, VegetableItemDTO } from '@/types';
 import {
@@ -28,6 +36,8 @@ import {
 import { ClientFormModal } from '@/components/ClientFormModal';
 import { BillPreviewModal } from '@/components/BillPreviewModal';
 import { useToast } from '@/components/ToastProvider';
+import { useLanguage } from '@/context/LanguageContext';
+import { translatePaymentMode } from '@/lib/translations';
 
 interface DraftLine {
   uid: string;
@@ -53,49 +63,52 @@ function BillingWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { success, error } = useToast();
+  const { t } = useLanguage();
 
   const editIdParam = searchParams.get('editId');
   const preselectClientId = searchParams.get('clientId');
-  const editId = editIdParam && /^\d+$/.test(editIdParam) ? Number(editIdParam) : null;
+  const editId =
+    editIdParam && /^\d+$/.test(editIdParam) ? Number(editIdParam) : null;
 
   const [clients, setClients] = useState<ClientDTO[]>([]);
   const [vegetables, setVegetables] = useState<VegetableItemDTO[]>([]);
   const [loadingInit, setLoadingInit] = useState(true);
 
-  // Client searchable dropdown
   const [selectedClient, setSelectedClient] = useState<ClientDTO | null>(null);
   const [clientQuery, setClientQuery] = useState('');
   const [clientMenuOpen, setClientMenuOpen] = useState(false);
   const [newClientModalOpen, setNewClientModalOpen] = useState(false);
   const clientDropdownRef = useRef<HTMLDivElement | null>(null);
 
-  // For accurate live preview when editing an existing bill
   const [editOriginalSnapshot, setEditOriginalSnapshot] = useState<{
     previousBalance: number;
     lastJamaAmount: number;
     cratesBeforeBill: number;
   } | null>(null);
 
-  // Bill metadata
   const [billNumber, setBillNumber] = useState('');
   const [billDate, setBillDate] = useState(getTodayISO());
-  const [paymentStatus, setPaymentStatus] = useState<'Cash' | 'Baki' | 'Partial'>('Baki');
-  const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI' | 'Bank' | 'Other'>('Cash');
+  const [paymentStatus, setPaymentStatus] = useState<
+    'Cash' | 'Baki' | 'Partial'
+  >('Baki');
+  const [paymentMode, setPaymentMode] = useState<
+    'Cash' | 'UPI' | 'Bank' | 'Other'
+  >('Cash');
   const [paidAmount, setPaidAmount] = useState('');
   const [cratesGiven, setCratesGiven] = useState('');
   const [cratesReturned, setCratesReturned] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Line items
-  const [lines, setLines] = useState<DraftLine[]>([createEmptyLine(), createEmptyLine()]);
+  const [lines, setLines] = useState<DraftLine[]>([
+    createEmptyLine(),
+    createEmptyLine(),
+  ]);
   const [activeSuggestRow, setActiveSuggestRow] = useState<string | null>(null);
 
-  // Additional charges
   const [commMode, setCommMode] = useState<'amount' | 'percent'>('amount');
   const [commInput, setCommInput] = useState('');
   const [tolaiInput, setTolaiInput] = useState('');
 
-  // Save & preview states
   const [saving, setSaving] = useState(false);
   const [savedBill, setSavedBill] = useState<FullBillViewDTO | null>(null);
 
@@ -106,7 +119,9 @@ function BillingWorkspace() {
       fetch('/api/settings', { cache: 'no-store' }),
     ]);
 
-    const clientsJson = clientsRes.ok ? await clientsRes.json() : { clients: [] };
+    const clientsJson = clientsRes.ok
+      ? await clientsRes.json()
+      : { clients: [] };
     const itemsJson = itemsRes.ok ? await itemsRes.json() : { items: [] };
     const settingsJson = billsMetaRes.ok ? await billsMetaRes.json() : {};
 
@@ -129,9 +144,11 @@ function BillingWorkspace() {
         if (!active) return;
 
         if (editId) {
-          const billRes = await fetch(`/api/bills/${editId}`, { cache: 'no-store' });
+          const billRes = await fetch(`/api/bills/${editId}`, {
+            cache: 'no-store',
+          });
           if (!billRes.ok) {
-            error('Could not find bill to edit.');
+            error(t('networkError'));
             router.push('/bills');
             return;
           }
@@ -146,15 +163,22 @@ function BillingWorkspace() {
             bill.paymentStatus === 'Partial' ? String(bill.paidAmount) : ''
           );
           setCratesGiven(bill.cratesGiven > 0 ? String(bill.cratesGiven) : '');
-          setCratesReturned(bill.cratesReturned > 0 ? String(bill.cratesReturned) : '');
+          setCratesReturned(
+            bill.cratesReturned > 0 ? String(bill.cratesReturned) : ''
+          );
           setNotes(bill.notes || '');
 
-          if (bill.commissionPercent !== null && bill.commissionPercent !== undefined) {
+          if (
+            bill.commissionPercent !== null &&
+            bill.commissionPercent !== undefined
+          ) {
             setCommMode('percent');
             setCommInput(String(bill.commissionPercent));
           } else {
             setCommMode('amount');
-            setCommInput(bill.commissionAmount > 0 ? String(bill.commissionAmount) : '');
+            setCommInput(
+              bill.commissionAmount > 0 ? String(bill.commissionAmount) : ''
+            );
           }
           setTolaiInput(bill.tolaiAmount > 0 ? String(bill.tolaiAmount) : '');
 
@@ -171,7 +195,8 @@ function BillingWorkspace() {
               : [createEmptyLine()]
           );
 
-          const matched = clientList.find((c) => c.id === bill.clientId) || bill.client;
+          const matched =
+            clientList.find((c) => c.id === bill.clientId) || bill.client;
           setSelectedClient(matched);
           setClientQuery(matched.name);
           setEditOriginalSnapshot({
@@ -193,7 +218,7 @@ function BillingWorkspace() {
           }
         }
       } catch {
-        error('Failed to load billing data.');
+        error(t('networkError'));
       } finally {
         if (active) setLoadingInit(false);
       }
@@ -202,7 +227,7 @@ function BillingWorkspace() {
     return () => {
       active = false;
     };
-  }, [editId, preselectClientId, loadMasterData, error, router]);
+  }, [editId, preselectClientId, loadMasterData, error, router, t]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -232,7 +257,6 @@ function BillingWorkspace() {
       .slice(0, 12);
   }, [clients, clientQuery, selectedClient]);
 
-  // Live math calculations
   const computed = useMemo(() => {
     const rowResults = lines.map((line) => {
       const qty = Math.max(0, Number(line.qty || 0) || 0);
@@ -293,7 +317,8 @@ function BillingWorkspace() {
       totalQty,
       totalWeight,
       itemsSubtotal,
-      commissionPercent: commMode === 'percent' && commInput !== '' ? commVal : null,
+      commissionPercent:
+        commMode === 'percent' && commInput !== '' ? commVal : null,
       commissionAmount,
       tolaiAmount,
       grandTotal,
@@ -324,12 +349,12 @@ function BillingWorkspace() {
     setLines((prev) => prev.map((l) => (l.uid === uid ? { ...l, ...patch } : l)));
   };
 
-  const addLine = () => {
-    setLines((prev) => [...prev, createEmptyLine()]);
-  };
+  const addLine = () => setLines((prev) => [...prev, createEmptyLine()]);
 
   const removeLine = (uid: string) => {
-    setLines((prev) => (prev.length <= 1 ? [createEmptyLine()] : prev.filter((l) => l.uid !== uid)));
+    setLines((prev) =>
+      prev.length <= 1 ? [createEmptyLine()] : prev.filter((l) => l.uid !== uid)
+    );
   };
 
   const pickVegetable = (uid: string, veg: VegetableItemDTO) => {
@@ -361,14 +386,12 @@ function BillingWorkspace() {
     setCommMode('amount');
     setCommInput('');
     setTolaiInput('');
-    if (editId) {
-      router.replace('/billing');
-    }
+    if (editId) router.replace('/billing');
   };
 
   const handleSave = async (openPreviewAfter: boolean) => {
     if (!selectedClient) {
-      error('Please select a customer first.');
+      error(t('errSelectClient'));
       return;
     }
 
@@ -383,21 +406,21 @@ function BillingWorkspace() {
       }));
 
     if (validItems.length === 0) {
-      error('Add at least one vegetable item to the bill.');
+      error(t('errAddOneItem'));
       return;
     }
 
     for (const it of validItems) {
       if (!it.itemName) {
-        error('Every filled row must have an item name.');
+        error(t('errAddOneItem'));
         return;
       }
       if (!Number.isFinite(it.weight) || it.weight <= 0) {
-        error(`Enter weight (> 0 kg) for "${it.itemName}".`);
+        error(`${it.itemName}: ${t('weightKg')} > 0`);
         return;
       }
       if (!Number.isFinite(it.rate) || it.rate < 0) {
-        error(`Enter a valid rate for "${it.itemName}".`);
+        error(`${it.itemName}: ${t('ratePerKg')}`);
         return;
       }
     }
@@ -414,7 +437,9 @@ function BillingWorkspace() {
         commissionPercent:
           commMode === 'percent' && commInput !== '' ? Number(commInput) : null,
         commissionAmount:
-          commMode === 'amount' ? Number(commInput || 0) : computed.commissionAmount,
+          commMode === 'amount'
+            ? Number(commInput || 0)
+            : computed.commissionAmount,
         tolaiAmount: Number(tolaiInput || 0),
         cratesGiven: parseInt(cratesGiven || '0', 10) || 0,
         cratesReturned: parseInt(cratesReturned || '0', 10) || 0,
@@ -429,22 +454,17 @@ function BillingWorkspace() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        error(data.error || 'Could not save bill.');
+        error(data.error || t('networkError'));
         return;
       }
 
-      success(
-        editId
-          ? `Bill #${data.bill.billNumber} updated!`
-          : `Bill #${data.bill.billNumber} saved!`
-      );
+      success(editId ? t('billUpdatedToast') : t('billSavedToast'));
 
       if (openPreviewAfter) {
         setSavedBill(data.bill);
         if (!editId) {
-          // Prepare fresh bill state behind the modal so closing starts clean
           await resetFormForNew();
         } else {
           await loadMasterData();
@@ -458,7 +478,7 @@ function BillingWorkspace() {
         await resetFormForNew();
       }
     } catch {
-      error('Network error while saving bill.');
+      error(t('networkError'));
     } finally {
       setSaving(false);
     }
@@ -467,13 +487,13 @@ function BillingWorkspace() {
   if (loadingInit) {
     return (
       <div className="card p-10 text-center text-sm text-slate-500">
-        Loading billing workspace...
+        {t('loadingBilling')}
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 overflow-x-hidden sm:space-y-5">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -482,18 +502,18 @@ function BillingWorkspace() {
               href="/bills"
               className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-700"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Bill History
+              <ArrowLeft className="h-3.5 w-3.5" /> {t('backToBills')}
             </Link>
           )}
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {editId ? `Edit Bill #${billNumber}` : 'New Wholesale Bill'}
+          <h1 className="hidden text-2xl font-bold tracking-tight text-slate-900 md:block">
+            {editId ? `${t('editBillTitle')} #${billNumber}` : t('newBillTitle')}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Amount is strictly calculated as <strong>Weight (kg) × Rate (₹/kg)</strong>.
+          <p className="text-xs text-slate-500 sm:text-sm">
+            {t('billingSubtitle')}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="hidden items-center gap-2 sm:flex">
           {!editId && (
             <button
               type="button"
@@ -502,7 +522,7 @@ function BillingWorkspace() {
               disabled={saving}
             >
               <RotateCcw className="h-4 w-4" />
-              Reset
+              {t('reset')}
             </button>
           )}
           <button
@@ -511,31 +531,35 @@ function BillingWorkspace() {
             disabled={saving}
             className="btn-primary"
           >
-            <Save className="h-4 w-4" />
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
             {saving
-              ? 'Saving...'
+              ? t('saving')
               : editId
-              ? 'Update & Print / PDF'
-              : 'Save & View PDF / Print'}
+              ? t('updateAndPrint')
+              : t('saveAndViewPdf')}
           </button>
         </div>
       </div>
 
-      {/* Customer & Bill Metadata Card */}
-      <div className="card p-5">
+      {/* Customer & Bill Metadata Card (1-col / 2-col stacked on mobile) */}
+      <div className="card p-4 sm:p-5">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Customer Searchable Picker */}
+          {/* Customer Picker */}
           <div className="lg:col-span-6" ref={clientDropdownRef}>
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-1 flex items-center justify-between gap-2">
               <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Customer / Party *
+                {t('customerParty')} *
               </label>
               <button
                 type="button"
                 onClick={() => setNewClientModalOpen(true)}
-                className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-brand-50 px-2.5 text-xs font-bold text-brand-700 hover:bg-brand-100"
               >
-                <UserPlus className="h-3.5 w-3.5" /> + New Client
+                <UserPlus className="h-3.5 w-3.5" /> + {t('newClient')}
               </button>
             </div>
             <div className="relative">
@@ -543,7 +567,7 @@ function BillingWorkspace() {
               <input
                 type="text"
                 className="input-base pl-9 font-medium"
-                placeholder="Search client by name or mobile number..."
+                placeholder={t('searchCustomerPlaceholder')}
                 value={clientQuery}
                 onFocus={() => setClientMenuOpen(true)}
                 onChange={(e) => {
@@ -560,7 +584,7 @@ function BillingWorkspace() {
                 <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
                   {filteredClients.length === 0 ? (
                     <div className="p-4 text-center text-xs text-slate-500">
-                      No matching client.{' '}
+                      {t('noMatchingClient')}{' '}
                       <button
                         type="button"
                         onClick={() => {
@@ -569,7 +593,7 @@ function BillingWorkspace() {
                         }}
                         className="font-bold text-brand-600 hover:underline"
                       >
-                        Create new client
+                        {t('createNewClientLink')}
                       </button>
                     </div>
                   ) : (
@@ -583,22 +607,27 @@ function BillingWorkspace() {
                           setEditOriginalSnapshot(null);
                           setClientMenuOpen(false);
                         }}
-                        className="flex w-full items-center justify-between gap-2 border-b border-slate-50 px-3.5 py-2.5 text-left hover:bg-brand-50/60"
+                        className="flex min-h-[48px] w-full items-center justify-between gap-2 border-b border-slate-50 px-3.5 py-2.5 text-left hover:bg-brand-50/60"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-slate-900">
                             {c.name}
                           </p>
                           <p className="truncate text-xs text-slate-500">
-                            {[c.mobile, c.city].filter(Boolean).join(' • ') || 'No contact'}
+                            {[c.mobile, c.city].filter(Boolean).join(' • ') ||
+                              '—'}
                           </p>
                         </div>
                         <div className="shrink-0 text-right text-xs">
-                          <p className="font-bold tabular-nums text-rose-700">
-                            {formatINR(c.summary?.currentBalance ?? c.openingBalance)}
+                          <p className="font-bold tabular-nums text-red-700">
+                            {formatINR(
+                              c.summary?.currentBalance ?? c.openingBalance
+                            )}
                           </p>
                           <p className="text-[11px] text-sky-700">
-                            {c.summary?.totalPendingCrates ?? c.openingPendingCrates} cr
+                            {c.summary?.totalPendingCrates ??
+                              c.openingPendingCrates}{' '}
+                            cr
                           </p>
                         </div>
                       </button>
@@ -609,26 +638,29 @@ function BillingWorkspace() {
             </div>
 
             {selectedClient && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+              <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:flex sm:flex-wrap sm:items-center sm:gap-x-4">
                 {selectedClient.city && (
-                  <span className="text-slate-600">
-                    City: <strong className="text-slate-900">{selectedClient.city}</strong>
+                  <span className="truncate text-slate-600">
+                    {t('cityLabel')}:{' '}
+                    <strong className="text-slate-900">
+                      {selectedClient.city}
+                    </strong>
                   </span>
                 )}
-                <span className="text-slate-600">
-                  Prev Baki:{' '}
-                  <strong className="tabular-nums text-rose-700">
+                <span className="truncate text-slate-600">
+                  {t('prevBakiShort')}:{' '}
+                  <strong className="tabular-nums text-red-700">
                     {formatINR(computed.prevBal)}
                   </strong>
                 </span>
-                <span className="text-slate-600">
-                  Last Jama:{' '}
-                  <strong className="tabular-nums text-brand-700">
+                <span className="truncate text-slate-600">
+                  {t('lastJama')}:{' '}
+                  <strong className="tabular-nums text-emerald-700">
                     {formatINR(computed.lastJama)}
                   </strong>
                 </span>
-                <span className="text-slate-600">
-                  Pending Crates:{' '}
+                <span className="truncate text-slate-600">
+                  {t('pendingCrates')}:{' '}
                   <strong className="tabular-nums text-sky-800">
                     {computed.cratesBefore}
                   </strong>
@@ -640,7 +672,7 @@ function BillingWorkspace() {
           {/* Bill Number & Date */}
           <div className="grid grid-cols-2 gap-3 lg:col-span-3">
             <div>
-              <label className="label-base">Bill No. *</label>
+              <label className="label-base">{t('billNo')} *</label>
               <input
                 type="text"
                 className="input-base font-bold tabular-nums"
@@ -649,7 +681,7 @@ function BillingWorkspace() {
               />
             </div>
             <div>
-              <label className="label-base">Bill Date *</label>
+              <label className="label-base">{t('billDate')} *</label>
               <input
                 type="date"
                 className="input-base"
@@ -661,56 +693,57 @@ function BillingWorkspace() {
 
           {/* Payment Status */}
           <div className="lg:col-span-3">
-            <label className="label-base">Payment Status *</label>
+            <label className="label-base">{t('paymentStatus')} *</label>
             <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1">
               {(
                 [
-                  { id: 'Cash', label: 'Cash' },
-                  { id: 'Baki', label: 'Baki' },
-                  { id: 'Partial', label: 'Partial' },
+                  { id: 'Cash', labelKey: 'statusCash' },
+                  { id: 'Baki', labelKey: 'statusBaki' },
+                  { id: 'Partial', labelKey: 'statusPartial' },
                 ] as const
               ).map((st) => (
                 <button
                   key={st.id}
                   type="button"
                   onClick={() => setPaymentStatus(st.id)}
-                  className={`rounded-md py-1.5 text-xs font-bold transition ${
+                  className={`min-h-[44px] rounded-md py-1.5 text-xs font-bold transition md:min-h-[34px] ${
                     paymentStatus === st.id
                       ? st.id === 'Cash'
-                        ? 'bg-brand-600 text-white shadow-sm'
+                        ? 'bg-emerald-600 text-white shadow-sm'
                         : st.id === 'Baki'
-                        ? 'bg-rose-600 text-white shadow-sm'
+                        ? 'bg-red-600 text-white shadow-sm'
                         : 'bg-amber-500 text-white shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {st.label}
+                  {t(st.labelKey)}
                 </button>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Conditional Partial Paid / Mode / Crates Row */}
+        {/* Conditional Partial / Mode / Crates Row */}
         <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4 lg:grid-cols-6">
           {paymentStatus === 'Partial' && (
             <>
               <div>
-                <label className="label-base">Paid Amount (₹)</label>
+                <label className="label-base">{t('paidAmount')}</label>
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
                   max={computed.grandTotal || undefined}
-                  className="input-base tabular-nums font-semibold text-brand-700"
+                  className="input-base font-semibold tabular-nums text-emerald-700"
                   placeholder="0.00"
                   value={paidAmount}
                   onChange={(e) => setPaidAmount(e.target.value)}
                 />
               </div>
               <div>
-                <label className="label-base">Remaining Baki</label>
-                <div className="flex h-[38px] items-center rounded-lg border border-rose-200 bg-rose-50 px-3 text-sm font-bold tabular-nums text-rose-700">
+                <label className="label-base">{t('remainingBaki')}</label>
+                <div className="flex min-h-[44px] items-center rounded-lg border border-red-200 bg-red-50 px-3 text-sm font-bold tabular-nums text-red-700 md:min-h-[38px]">
                   {formatINR(computed.remainingBaki)}
                 </div>
               </div>
@@ -718,29 +751,34 @@ function BillingWorkspace() {
           )}
 
           {paymentStatus !== 'Baki' && (
-            <div>
-              <label className="label-base">Payment Mode</label>
+            <div className="col-span-2 sm:col-span-1">
+              <label className="label-base">{t('paymentMode')}</label>
               <select
                 className="input-base"
                 value={paymentMode}
                 onChange={(e) =>
-                  setPaymentMode(e.target.value as 'Cash' | 'UPI' | 'Bank' | 'Other')
+                  setPaymentMode(
+                    e.target.value as 'Cash' | 'UPI' | 'Bank' | 'Other'
+                  )
                 }
               >
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="Bank">Bank</option>
-                <option value="Other">Other</option>
+                {(['Cash', 'UPI', 'Bank', 'Other'] as const).map((m) => (
+                  <option key={m} value={m}>
+                    {translatePaymentMode(m, t)}
+                  </option>
+                ))}
               </select>
             </div>
           )}
 
           <div>
             <label className="label-base flex items-center gap-1">
-              <Package className="h-3 w-3 text-sky-600" /> Crates Given (+)
+              <Package className="h-3 w-3 shrink-0 text-sky-600" />
+              <span className="truncate">{t('cratesGiven')}</span>
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min="0"
               step="1"
               className="input-base tabular-nums"
@@ -751,9 +789,10 @@ function BillingWorkspace() {
           </div>
 
           <div>
-            <label className="label-base">Crates Returned (-)</label>
+            <label className="label-base truncate">{t('cratesReturned')}</label>
             <input
               type="number"
+              inputMode="numeric"
               min="0"
               step="1"
               className="input-base tabular-nums"
@@ -763,20 +802,14 @@ function BillingWorkspace() {
             />
           </div>
 
-          <div
-            className={
-              paymentStatus === 'Partial'
-                ? 'col-span-2 sm:col-span-4 lg:col-span-1'
-                : paymentStatus === 'Cash'
-                ? 'col-span-2 sm:col-span-1 lg:col-span-3'
-                : 'col-span-2 sm:col-span-2 lg:col-span-4'
-            }
-          >
-            <label className="label-base">Bill Notes (Optional)</label>
+          <div className="col-span-2 sm:col-span-4 lg:col-span-2">
+            <label className="label-base">
+              {t('billNotesLabel')} ({t('optional')})
+            </label>
             <input
               type="text"
               className="input-base"
-              placeholder="Tempo no., lot note..."
+              placeholder={t('billNotesPlaceholder')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
@@ -784,36 +817,34 @@ function BillingWorkspace() {
         </div>
       </div>
 
-      {/* Dynamic Line Items Table */}
+      {/* Line Items Card — Compact Cards on Mobile, 12-Col Table on Desktop */}
       <div className="card overflow-visible">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-          <div>
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-5">
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-slate-900">
-              Line Items (Particulars)
+              {t('lineItemsTitle')}
             </h2>
-            <p className="text-xs text-slate-500">
-              Type or choose a vegetable to auto-fill today&apos;s rate. Editable per bill.
-            </p>
+            <p className="text-xs text-slate-500">{t('lineItemsSubtitle')}</p>
           </div>
           <button
             type="button"
             onClick={addLine}
-            className="btn-secondary px-3 py-1.5 text-xs"
+            className="btn-secondary hidden px-3 py-1.5 text-xs md:inline-flex"
           >
-            <Plus className="h-3.5 w-3.5" /> Add Row
+            <Plus className="h-3.5 w-3.5" /> {t('addItem')}
           </button>
         </div>
 
-        {/* Desktop Table Headers */}
+        {/* Desktop Table Header */}
         <div className="hidden grid-cols-12 gap-2 border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid">
-          <div className="col-span-4">Item / Particulars</div>
-          <div className="col-span-2 text-right">Qty (Dagina)</div>
-          <div className="col-span-2 text-right">Weight (kg)</div>
-          <div className="col-span-2 text-right">Rate (₹/kg)</div>
-          <div className="col-span-2 pr-8 text-right">Amount (₹)</div>
+          <div className="col-span-4">{t('itemParticulars')}</div>
+          <div className="col-span-2 text-right">{t('qtyDagina')}</div>
+          <div className="col-span-2 text-right">{t('weightKg')}</div>
+          <div className="col-span-2 text-right">{t('ratePerKg')}</div>
+          <div className="col-span-2 pr-8 text-right">{t('amountRs')}</div>
         </div>
 
-        <div className="divide-y divide-slate-100">
+        <div className="space-y-3 p-3 md:space-y-0 md:divide-y md:divide-slate-100 md:p-0">
           {computed.rows.map((row, idx) => {
             const q = row.itemName.trim().toLowerCase();
             const matches = vegetables
@@ -828,17 +859,29 @@ function BillingWorkspace() {
             return (
               <div
                 key={row.uid}
-                className="relative grid grid-cols-12 items-start gap-2 px-4 py-3 md:items-center md:px-5"
+                className="relative rounded-xl border border-slate-200 bg-slate-50/50 p-3 md:grid md:grid-cols-12 md:items-center md:gap-2 md:rounded-none md:border-0 md:bg-transparent md:px-5 md:py-3"
               >
+                {/* Mobile Card Header */}
+                <div className="mb-2 flex items-center justify-between md:hidden">
+                  <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                    #{idx + 1} {t('item')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeLine(row.uid)}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-white text-red-500 hover:bg-red-50"
+                    aria-label={t('delete')}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
                 {/* Item Autocomplete */}
-                <div className="relative col-span-12 md:col-span-4">
-                  <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400 md:hidden">
-                    Item #{idx + 1}
-                  </label>
+                <div className="relative mb-2.5 md:col-span-4 md:mb-0">
                   <input
                     type="text"
                     className="input-base font-medium"
-                    placeholder="e.g., Chilli (Marcha)"
+                    placeholder="Chilli (Marcha) / મરચા"
                     value={row.itemName}
                     onFocus={() => setActiveSuggestRow(row.uid)}
                     onBlur={() => {
@@ -846,7 +889,7 @@ function BillingWorkspace() {
                         setActiveSuggestRow((curr) =>
                           curr === row.uid ? null : curr
                         );
-                      }, 160);
+                      }, 180);
                     }}
                     onChange={(e) => {
                       updateLine(row.uid, {
@@ -867,7 +910,7 @@ function BillingWorkspace() {
                             e.preventDefault();
                             pickVegetable(row.uid, veg);
                           }}
-                          className="flex w-full items-center justify-between border-b border-slate-50 px-3 py-2 text-left text-xs hover:bg-brand-50"
+                          className="flex min-h-[44px] w-full items-center justify-between border-b border-slate-50 px-3 py-2 text-left text-xs hover:bg-brand-50"
                         >
                           <span>
                             <span className="font-semibold text-slate-900">
@@ -879,77 +922,83 @@ function BillingWorkspace() {
                               </span>
                             )}
                           </span>
-                          {veg.defaultRate !== null && veg.defaultRate !== undefined && (
-                            <span className="rounded bg-brand-50 px-1.5 py-0.5 font-bold tabular-nums text-brand-700">
-                              ₹{veg.defaultRate.toFixed(2)}/kg
-                            </span>
-                          )}
+                          {veg.defaultRate !== null &&
+                            veg.defaultRate !== undefined && (
+                              <span className="rounded bg-brand-50 px-1.5 py-0.5 font-bold tabular-nums text-brand-700">
+                                ₹{veg.defaultRate.toFixed(2)}/kg
+                              </span>
+                            )}
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
 
-                {/* Qty */}
-                <div className="col-span-4 md:col-span-2">
-                  <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400 md:hidden">
-                    Qty (Dagina)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    className="input-base text-right tabular-nums"
-                    placeholder="0.0"
-                    value={row.qty}
-                    onChange={(e) => updateLine(row.uid, { qty: e.target.value })}
-                  />
-                </div>
-
-                {/* Weight */}
-                <div className="col-span-4 md:col-span-2">
-                  <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400 md:hidden">
-                    Weight (kg)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    className="input-base text-right font-medium tabular-nums"
-                    placeholder="0.000"
-                    value={row.weight}
-                    onChange={(e) =>
-                      updateLine(row.uid, { weight: e.target.value })
-                    }
-                  />
-                </div>
-
-                {/* Rate */}
-                <div className="col-span-4 md:col-span-2">
-                  <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-400 md:hidden">
-                    Rate (₹/kg)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    className="input-base text-right font-medium tabular-nums"
-                    placeholder="0.00"
-                    value={row.rate}
-                    onChange={(e) => updateLine(row.uid, { rate: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && idx === lines.length - 1) {
-                        e.preventDefault();
-                        addLine();
+                {/* Numeric Fields Grid (3-col on mobile, spans on desktop) */}
+                <div className="grid grid-cols-3 gap-2 md:col-span-6 md:grid-cols-6">
+                  <div className="md:col-span-2">
+                    <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-500 md:hidden">
+                      {t('qty')}
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.1"
+                      min="0"
+                      className="input-base text-right tabular-nums"
+                      placeholder="0.0"
+                      value={row.qty}
+                      onChange={(e) =>
+                        updateLine(row.uid, { qty: e.target.value })
                       }
-                    }}
-                  />
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-500 md:hidden">
+                      {t('weightKg')}
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.001"
+                      min="0"
+                      className="input-base text-right font-medium tabular-nums"
+                      placeholder="0.000"
+                      value={row.weight}
+                      onChange={(e) =>
+                        updateLine(row.uid, { weight: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-500 md:hidden">
+                      {t('rate')} (₹)
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      className="input-base text-right font-medium tabular-nums"
+                      placeholder="0.00"
+                      value={row.rate}
+                      onChange={(e) =>
+                        updateLine(row.uid, { rate: e.target.value })
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && idx === lines.length - 1) {
+                          e.preventDefault();
+                          addLine();
+                        }
+                      }}
+                    />
+                  </div>
                 </div>
 
-                {/* Amount + Remove */}
-                <div className="col-span-12 flex items-center justify-between gap-2 pt-1 md:col-span-2 md:justify-end md:pt-0">
-                  <span className="text-xs font-semibold text-slate-400 md:hidden">
-                    Amount:
+                {/* Amount + Desktop Remove */}
+                <div className="mt-2.5 flex items-center justify-between border-t border-slate-200/70 pt-2 md:col-span-2 md:mt-0 md:justify-end md:border-0 md:pt-0">
+                  <span className="text-xs font-semibold text-slate-500 md:hidden">
+                    {t('amountRs')}
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="min-w-[82px] text-right text-sm font-bold tabular-nums text-slate-900">
@@ -958,9 +1007,8 @@ function BillingWorkspace() {
                     <button
                       type="button"
                       onClick={() => removeLine(row.uid)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      title="Remove row"
-                      aria-label="Remove item row"
+                      className="hidden rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 md:inline-flex"
+                      title={t('delete')}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -969,115 +1017,69 @@ function BillingWorkspace() {
               </div>
             );
           })}
+
+          {/* Full-width Mobile "+ Add Item" Button */}
+          <button
+            type="button"
+            onClick={addLine}
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand-300 bg-brand-50/70 text-sm font-bold text-brand-700 transition hover:bg-brand-50 md:hidden"
+          >
+            <Plus className="h-5 w-5" />
+            {t('addItem')}
+          </button>
         </div>
 
-        {/* Add row & Totals footer */}
-        <div className="border-t-2 border-slate-200 bg-slate-50 px-5 py-3">
-          <div className="grid grid-cols-12 items-center gap-2">
-            <div className="col-span-12 flex items-center justify-between md:col-span-4">
-              <span className="text-sm font-bold text-slate-900">
-                Total ({lines.length} row{lines.length > 1 ? 's' : ''})
-              </span>
-              <button
-                type="button"
-                onClick={addLine}
-                className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline md:hidden"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add row
-              </button>
+        {/* Totals Footer */}
+        <div className="border-t-2 border-slate-200 bg-slate-50 px-4 py-3 md:px-5">
+          <div className="grid grid-cols-3 items-center gap-2 md:grid-cols-12">
+            <div className="hidden text-sm font-bold text-slate-900 md:col-span-4 md:block">
+              {t('total')} ({lines.length}{' '}
+              {lines.length === 1 ? t('rowWord') : t('rowsWord')})
             </div>
-            <div className="col-span-4 text-left text-xs font-bold tabular-nums text-slate-700 md:col-span-2 md:text-right md:text-sm">
-              <span className="text-slate-400 md:hidden">Qty: </span>
+            <div className="text-xs font-bold tabular-nums text-slate-700 md:col-span-2 md:text-right md:text-sm">
+              <span className="block text-[10px] font-semibold uppercase text-slate-400 md:hidden">
+                {t('qty')}
+              </span>
               {formatQty(computed.totalQty)}
             </div>
-            <div className="col-span-4 text-center text-xs font-bold tabular-nums text-slate-700 md:col-span-2 md:text-right md:text-sm">
-              <span className="text-slate-400 md:hidden">Wt: </span>
+            <div className="text-center text-xs font-bold tabular-nums text-slate-700 md:col-span-2 md:text-right md:text-sm">
+              <span className="block text-[10px] font-semibold uppercase text-slate-400 md:hidden">
+                {t('weight')}
+              </span>
               {formatWeight(computed.totalWeight)} kg
             </div>
             <div className="hidden md:col-span-2 md:block" />
-            <div className="col-span-4 text-right text-sm font-bold tabular-nums text-slate-900 md:col-span-2 md:pr-8 md:text-base">
+            <div className="text-right text-sm font-bold tabular-nums text-slate-900 md:col-span-2 md:pr-8 md:text-base">
+              <span className="block text-[10px] font-semibold uppercase text-slate-400 md:hidden">
+                {t('itemsSubtotal')}
+              </span>
               {formatINR(computed.itemsSubtotal)}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Bottom Split: Account Summary & Additional Charges */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* Left: Client Account Summary Preview */}
-        <div className="card p-5">
+      {/* Bottom Split: Account Summary & Charges */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
+        {/* Right (first on mobile for quick checkout) Charges & Grand Total */}
+        <div className="card order-1 p-4 sm:p-5 lg:order-2">
           <h3 className="text-sm font-bold text-slate-900">
-            Client Account Summary (Bill Footer Preview)
-          </h3>
-          <p className="text-xs text-slate-500">
-            {selectedClient
-              ? `${selectedClient.name} • Date: ${formatDateDDMMYYYY(billDate)}`
-              : 'Select a client to see live pending balance & crates.'}
-          </p>
-
-          <div className="mt-4 space-y-2.5 text-sm">
-            <div className="flex items-center justify-between text-slate-600">
-              <span>Last Jama Amount</span>
-              <span className="font-semibold tabular-nums text-brand-700">
-                {formatINR(computed.lastJama)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-slate-600">
-              <span>Previous Balance (Aagla Baki)</span>
-              <span className="font-semibold tabular-nums text-slate-900">
-                {formatINR(computed.prevBal)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-slate-600">
-              <span>This Bill Unpaid (Baki)</span>
-              <span className="font-semibold tabular-nums text-rose-700">
-                +{formatINR(computed.remainingBaki)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between border-t border-slate-200 pt-2.5 text-base font-bold text-slate-900">
-              <span>Total Pending Balance (Kul Baki)</span>
-              <span
-                className={`tabular-nums ${
-                  computed.totalPendingAfter > 0
-                    ? 'text-rose-700'
-                    : 'text-brand-700'
-                }`}
-              >
-                {formatINR(computed.totalPendingAfter)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900">
-              <span>Total Pending Crates After Bill</span>
-              <span className="text-sm font-bold tabular-nums">
-                {computed.cratesAfter}
-                {(computed.cGiven > 0 || computed.cReturned > 0) && (
-                  <span className="ml-1.5 font-normal text-sky-700">
-                    ({computed.cratesBefore} +{computed.cGiven} -{computed.cReturned})
-                  </span>
-                )}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Charges & Grand Total */}
-        <div className="card p-5">
-          <h3 className="text-sm font-bold text-slate-900">
-            Additional Charges & Grand Total
+            {t('chargesAndGrandTotal')}
           </h3>
 
           <div className="mt-4 space-y-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-600">Items Subtotal</span>
+              <span className="text-slate-600">{t('itemsSubtotal')}</span>
               <span className="font-bold tabular-nums text-slate-900">
                 {formatINR(computed.itemsSubtotal)}
               </span>
             </div>
 
-            {/* Commission with % toggle */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-700">Commission</span>
+                <span className="text-sm text-slate-700">
+                  {t('commission')}
+                </span>
                 <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold">
                   <button
                     type="button"
@@ -1091,14 +1093,13 @@ function BillingWorkspace() {
                         );
                       }
                     }}
-                    className={`inline-flex items-center gap-0.5 rounded px-2 py-0.5 ${
+                    className={`inline-flex min-h-[34px] items-center rounded px-2.5 ${
                       commMode === 'amount'
                         ? 'bg-white text-slate-900 shadow-sm'
                         : 'text-slate-500'
                     }`}
-                    title="Fixed ₹ amount"
                   >
-                    <IndianRupee className="h-3 w-3" />
+                    <IndianRupee className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
@@ -1108,45 +1109,43 @@ function BillingWorkspace() {
                         setCommInput('');
                       }
                     }}
-                    className={`inline-flex items-center gap-0.5 rounded px-2 py-0.5 ${
+                    className={`inline-flex min-h-[34px] items-center rounded px-2.5 ${
                       commMode === 'percent'
                         ? 'bg-white text-brand-700 shadow-sm'
                         : 'text-slate-500'
                     }`}
-                    title="Calculate by % of Subtotal"
                   >
-                    <Percent className="h-3 w-3" />
+                    <Percent className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
-                  className="input-base w-28 py-1.5 text-right font-semibold tabular-nums"
+                  className="input-base w-28 text-right font-semibold tabular-nums"
                   placeholder={commMode === 'percent' ? '%' : '0.00'}
                   value={commInput}
                   onChange={(e) => setCommInput(e.target.value)}
                 />
                 {commMode === 'percent' && (
-                  <span className="min-w-[72px] text-right text-xs font-bold tabular-nums text-slate-600">
+                  <span className="min-w-[70px] text-right text-xs font-bold tabular-nums text-slate-600">
                     = {formatINR(computed.commissionAmount)}
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Tolai */}
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm text-slate-700">
-                Tolai (Weighing Charge)
-              </span>
+              <span className="text-sm text-slate-700">{t('tolaiFull')}</span>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0"
-                className="input-base w-28 py-1.5 text-right font-semibold tabular-nums"
+                className="input-base w-28 text-right font-semibold tabular-nums"
                 placeholder="0.00"
                 value={tolaiInput}
                 onChange={(e) => setTolaiInput(e.target.value)}
@@ -1155,7 +1154,7 @@ function BillingWorkspace() {
 
             <div className="mt-3 flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 px-4 py-3">
               <span className="text-base font-bold text-brand-900">
-                Grand Total
+                {t('grandTotal')}
               </span>
               <span className="text-2xl font-bold tabular-nums text-brand-800">
                 {formatINR(computed.grandTotal)}
@@ -1167,31 +1166,91 @@ function BillingWorkspace() {
                 type="button"
                 onClick={() => handleSave(true)}
                 disabled={saving}
-                className="btn-primary flex-1 py-2.5"
+                className="btn-primary min-h-[48px] flex-1"
               >
-                <Save className="h-4 w-4" />
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
                 {saving
-                  ? 'Saving...'
+                  ? t('saving')
                   : editId
-                  ? 'Update & Print / PDF'
-                  : 'Save & View PDF / Print'}
+                  ? t('updateAndPrint')
+                  : t('saveAndViewPdf')}
               </button>
               {!editId && (
                 <button
                   type="button"
                   onClick={() => handleSave(false)}
                   disabled={saving}
-                  className="btn-secondary py-2.5"
+                  className="btn-secondary min-h-[44px]"
                 >
-                  Save & New Bill
+                  {t('saveAndNewBill')}
                 </button>
               )}
             </div>
           </div>
         </div>
+
+        {/* Left: Client Account Summary Preview */}
+        <div className="card order-2 p-4 sm:p-5 lg:order-1">
+          <h3 className="text-sm font-bold text-slate-900">
+            {t('accountSummaryPreview')}
+          </h3>
+          <p className="text-xs text-slate-500">
+            {selectedClient
+              ? `${selectedClient.name} • ${t('date')}: ${formatDateDDMMYYYY(billDate)}`
+              : t('selectClientPreviewHint')}
+          </p>
+
+          <div className="mt-4 space-y-2.5 text-sm">
+            <div className="flex items-center justify-between text-slate-600">
+              <span>{t('lastJama')}</span>
+              <span className="font-semibold tabular-nums text-emerald-700">
+                {formatINR(computed.lastJama)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-slate-600">
+              <span>{t('previousBalance')}</span>
+              <span className="font-semibold tabular-nums text-slate-900">
+                {formatINR(computed.prevBal)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-slate-600">
+              <span>{t('thisBillUnpaid')}</span>
+              <span className="font-semibold tabular-nums text-red-700">
+                +{formatINR(computed.remainingBaki)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-200 pt-2.5 text-base font-bold text-slate-900">
+              <span>{t('totalPendingBalance')}</span>
+              <span
+                className={`tabular-nums ${
+                  computed.totalPendingAfter > 0
+                    ? 'text-red-700'
+                    : 'text-emerald-700'
+                }`}
+              >
+                {formatINR(computed.totalPendingAfter)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900">
+              <span>{t('pendingCratesAfterBill')}</span>
+              <span className="text-sm font-bold tabular-nums">
+                {computed.cratesAfter}
+                {(computed.cGiven > 0 || computed.cReturned > 0) && (
+                  <span className="ml-1.5 font-normal text-sky-700">
+                    ({computed.cratesBefore} +{computed.cGiven} -
+                    {computed.cReturned})
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Quick "+ New Client" modal inside billing */}
       <ClientFormModal
         open={newClientModalOpen}
         onClose={() => setNewClientModalOpen(false)}
@@ -1205,7 +1264,6 @@ function BillingWorkspace() {
         }}
       />
 
-      {/* Saved Bill PDF / Print / WhatsApp Preview Modal */}
       <BillPreviewModal
         open={Boolean(savedBill)}
         bill={savedBill}
@@ -1216,11 +1274,12 @@ function BillingWorkspace() {
 }
 
 export default function BillingPage() {
+  const { t } = useLanguage();
   return (
     <Suspense
       fallback={
         <div className="card p-10 text-center text-sm text-slate-500">
-          Loading billing page...
+          {t('loadingBilling')}
         </div>
       }
     >

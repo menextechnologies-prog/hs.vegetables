@@ -25,6 +25,7 @@ import {
 } from '@/lib/pdf-export';
 import { getBillPdfFilename } from '@/lib/format';
 import { useToast } from './ToastProvider';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface BillPreviewModalProps {
   open: boolean;
@@ -40,7 +41,8 @@ export function BillPreviewModal({
   autoPrintPaper = null,
 }: BillPreviewModalProps) {
   const { success, error } = useToast();
-  const [language, setLanguage] = useState<BillLanguage>('en');
+  const { lang: appLang, t } = useLanguage();
+  const [language, setLanguage] = useState<BillLanguage>(appLang);
   const [paperSize, setPaperSize] = useState<PaperSize>('A5');
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [printRoot, setPrintRoot] = useState<HTMLElement | null>(null);
@@ -55,10 +57,10 @@ export function BillPreviewModal({
 
   useEffect(() => {
     if (bill && open) {
-      setLanguage(bill.settings.defaultLanguage || 'en');
+      setLanguage(appLang || bill.settings.defaultLanguage || 'en');
       setPaperSize(autoPrintPaper || bill.settings.defaultPaperSize || 'A5');
     }
-  }, [bill, open, autoPrintPaper]);
+  }, [bill, open, autoPrintPaper, appLang]);
 
   useEffect(() => {
     if (!open || !bill) return;
@@ -268,7 +270,7 @@ export function BillPreviewModal({
               ) : (
                 <ExternalLink className="h-3.5 w-3.5" />
               )}
-              <span className="hidden sm:inline">View PDF</span>
+              <span className="hidden sm:inline">{t('viewPdfBtn')}</span>
             </button>
 
             <button
@@ -282,7 +284,7 @@ export function BillPreviewModal({
               ) : (
                 <Download className="h-3.5 w-3.5" />
               )}
-              PDF
+              {t('pdf')}
             </button>
 
             <button
@@ -292,7 +294,7 @@ export function BillPreviewModal({
               className="btn-secondary px-3 py-1.5 text-xs"
             >
               <Printer className="h-3.5 w-3.5" />
-              Print {paperSize}
+              {t('print')} {paperSize}
             </button>
 
             <button
@@ -306,7 +308,7 @@ export function BillPreviewModal({
               ) : (
                 <Share2 className="h-3.5 w-3.5" />
               )}
-              WhatsApp
+              {t('whatsapp')}
             </button>
 
             <button

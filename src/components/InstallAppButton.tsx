@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, CheckCircle2, Smartphone } from 'lucide-react';
 import { useToast } from './ToastProvider';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -15,6 +16,7 @@ interface InstallAppButtonProps {
 
 export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps) {
   const { success } = useToast();
+  const { t } = useLanguage();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
@@ -35,8 +37,7 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
     }
 
     const ua = window.navigator.userAgent || '';
-    const iosDevice = /iPad|iPhone|iPod/.test(ua);
-    setIsIOS(iosDevice);
+    setIsIOS(/iPad|iPhone|iPod/.test(ua));
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -46,7 +47,7 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
     const onInstalled = () => {
       setDeferredPrompt(null);
       setIsInstalled(true);
-      success('H.S. Vegetable installed to your home screen!');
+      success(t('alreadyInstalled'));
     };
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
@@ -56,7 +57,7 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
     };
-  }, [success]);
+  }, [success, t]);
 
   const handleInstall = async () => {
     if (!deferredPrompt) return;
@@ -78,7 +79,7 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
       return (
         <div className="flex items-center gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-600" />
-          <span>App is already installed on this device.</span>
+          <span>{t('alreadyInstalled')}</span>
         </div>
       );
     }
@@ -94,11 +95,9 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
             />
             <div>
               <p className="text-sm font-bold text-slate-900">
-                Install H.S. Vegetable App
+                {t('installTitle')}
               </p>
-              <p className="text-xs text-slate-500">
-                Add to your phone or desktop home screen for instant one-tap billing.
-              </p>
+              <p className="text-xs text-slate-500">{t('installDesc')}</p>
             </div>
           </div>
           <button
@@ -108,38 +107,25 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
             className="btn-primary shrink-0"
           >
             <Download className="h-4 w-4" />
-            {installing ? 'Opening...' : 'Install App'}
+            {installing ? t('installing') : t('installApp')}
           </button>
-        </div>
-      );
-    }
-
-    if (isIOS) {
-      return (
-        <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-          <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
-          <p>
-            To install on iPhone/iPad: tap <strong>Share</strong> in Safari, then
-            select <strong>Add to Home Screen</strong>.
-          </p>
         </div>
       );
     }
 
     return (
       <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-        <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-        <p>
-          Open this app in Chrome/Edge on Android or desktop to install it with one tap.
-        </p>
+        <Smartphone
+          className={`mt-0.5 h-4 w-4 shrink-0 ${
+            isIOS ? 'text-brand-600' : 'text-slate-400'
+          }`}
+        />
+        <p>{isIOS ? t('installIosTip') : t('installChromeTip')}</p>
       </div>
     );
   }
 
-  // Subtle sidebar button: render only when browser provides beforeinstallprompt
-  if (isInstalled || !deferredPrompt) {
-    return null;
-  }
+  if (isInstalled || !deferredPrompt) return null;
 
   if (variant === 'sidebar-collapsed') {
     return (
@@ -147,8 +133,8 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
         type="button"
         onClick={handleInstall}
         disabled={installing}
-        title="Install App"
-        aria-label="Install App"
+        title={t('installApp')}
+        aria-label={t('installApp')}
         className="mb-1.5 flex w-full items-center justify-center rounded-lg border border-brand-200 bg-brand-50 p-2 text-brand-700 transition hover:bg-brand-100"
       >
         <Download className="h-4 w-4" />
@@ -164,7 +150,7 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
       className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
     >
       <Download className="h-3.5 w-3.5" />
-      {installing ? 'Installing...' : 'Install App'}
+      {installing ? t('installing') : t('installApp')}
     </button>
   );
 }

@@ -1,8 +1,24 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter, Noto_Sans_Gujarati } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ToastProvider';
 import { AppShell } from '@/components/AppShell';
 import { PwaRegister } from '@/components/PwaRegister';
+import { LanguageProvider } from '@/context/LanguageContext';
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-inter-google',
+  display: 'swap',
+});
+
+const notoGujarati = Noto_Sans_Gujarati({
+  subsets: ['gujarati'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-noto-gujarati-google',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'H.S. Vegetable — Wholesale Billing & Khata',
@@ -44,15 +60,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-surface text-slate-900">
+    <html
+      lang="en"
+      className={`${inter.variable} ${notoGujarati.variable}`}
+    >
+      <body className="min-h-screen overflow-x-hidden bg-surface text-slate-900">
         <PwaRegister />
-        <ToastProvider>
-          <div id="app-root">
-            <AppShell>{children}</AppShell>
-          </div>
-          <div id="print-portal" />
-        </ToastProvider>
+        <LanguageProvider>
+          <ToastProvider>
+            <div id="app-root" className="overflow-x-hidden">
+              <AppShell>{children}</AppShell>
+            </div>
+            <div id="print-portal" />
+          </ToastProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

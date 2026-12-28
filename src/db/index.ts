@@ -14,12 +14,15 @@ declare global {
   var __hsVegDb: DbInstance | undefined;
   // eslint-disable-next-line no-var
   var __hsVegDbPath: string | undefined;
+  // eslint-disable-next-line no-var
+  var __hsVegShutdownRegistered: boolean | undefined;
 }
 
 function resolveDatabasePath(): string {
-  const envPath = process.env.DATABASE_PATH?.trim();
-  const rawPath = envPath && envPath.length > 0 ? envPath : './data/hs_vegetable.db';
-  return path.isAbsolute(rawPath) ? rawPath : path.resolve(process.cwd(), rawPath);
+  const dbPath =
+    process.env.DATABASE_PATH?.trim() ||
+    path.join(process.cwd(), 'data', 'hs_vegetable.db');
+  return path.isAbsolute(dbPath) ? dbPath : path.resolve(process.cwd(), dbPath);
 }
 
 function initializeSchema(sqlite: Database.Database): void {
@@ -215,9 +218,7 @@ export function getSqlite(): Database.Database {
   }
 
   const dir = path.dirname(targetPath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
+  fs.mkdirSync(dir, { recursive: true });
 
   const sqlite = new Database(targetPath);
   sqlite.pragma('journal_mode = WAL');
@@ -225,6 +226,24 @@ export function getSqlite(): Database.Database {
   sqlite.pragma('busy_timeout = 5000');
 
   initializeSchema(sqlite);
+
+  console.log(`[DB] Connected to SQLite database: ${targetPath}`);
+
+  if (!globalThis.__hsVegShutdownRegistered) {
+    globalThis.__hsVegShutdownRegistered = true;
+    const closeGracefully = () => {
+      try {
+        if (globalThis.__hsVegSqlite?.open) {
+          globalThis.__hsVegSqlite.pragma('wal_checkpoint(TRUNCATE)');
+          globalThis.__hsVegSqlite.close();
+        }
+      } catch {
+        // ignore errors during shutdown
+      }
+    };
+    process.once('SIGTERM', closeGracefully);
+    process.once('SIGINT', closeGracefully);
+  }
 
   globalThis.__hsVegSqlite = sqlite;
   globalThis.__hsVegDbPath = targetPath;
