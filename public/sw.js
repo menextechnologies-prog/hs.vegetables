@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'hs-veg-v2';
+const CACHE_VERSION = 'hs-veg-v3';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 
@@ -6,6 +6,7 @@ const PRECACHE_URLS = [
   '/',
   '/manifest.json',
   '/logo.png',
+  '/sidebar-veggies.png',
   '/icon.png',
   '/apple-touch-icon.png',
   '/icons/icon-192x192.png',
@@ -67,6 +68,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/fonts/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/logo.png' ||
+    url.pathname === '/sidebar-veggies.png' ||
     url.pathname === '/icon.png' ||
     url.pathname === '/apple-touch-icon.png' ||
     url.pathname === '/favicon.ico' ||

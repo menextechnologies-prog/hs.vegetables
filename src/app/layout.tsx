@@ -5,6 +5,7 @@ import { ToastProvider } from '@/components/ToastProvider';
 import { AppShell } from '@/components/AppShell';
 import { PwaRegister } from '@/components/PwaRegister';
 import { LanguageProvider } from '@/context/LanguageContext';
+import { TopBarProvider } from '@/context/TopBarContext';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -64,14 +65,16 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${notoGujarati.variable}`}
     >
-      <body className="min-h-screen overflow-x-hidden bg-surface text-slate-900">
+      <body className="min-h-screen overflow-x-clip bg-[#F4F7F5] text-slate-900">
         <PwaRegister />
         <LanguageProvider>
           <ToastProvider>
-            <div id="app-root" className="overflow-x-hidden">
-              <AppShell>{children}</AppShell>
-            </div>
-            <div id="print-portal" />
+            <TopBarProvider>
+              <div id="app-root" className="overflow-x-clip">
+                <AppShell>{children}</AppShell>
+              </div>
+              <div id="print-portal" />
+            </TopBarProvider>
           </ToastProvider>
         </LanguageProvider>
       </body>

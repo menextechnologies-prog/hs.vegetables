@@ -135,7 +135,7 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
         disabled={installing}
         title={t('installApp')}
         aria-label={t('installApp')}
-        className="mb-1.5 flex w-full items-center justify-center rounded-lg border border-brand-200 bg-brand-50 p-2 text-brand-700 transition hover:bg-brand-100"
+        className="mb-1.5 flex w-full items-center justify-center rounded-lg border border-white/20 bg-white/10 p-2 text-emerald-100 transition hover:bg-white/20"
       >
         <Download className="h-4 w-4" />
       </button>
@@ -147,7 +147,7 @@ export function InstallAppButton({ variant = 'sidebar' }: InstallAppButtonProps)
       type="button"
       onClick={handleInstall}
       disabled={installing}
-      className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
+      className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-50 transition hover:bg-emerald-500/30"
     >
       <Download className="h-3.5 w-3.5" />
       {installing ? t('installing') : t('installApp')}

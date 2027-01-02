@@ -4,44 +4,49 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  LayoutDashboard,
-  FilePlus2,
+  Home,
+  Plus,
   ReceiptText,
   Users,
-  Sprout,
+  Box,
   Wallet,
   Settings,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Menu,
+  Bell,
+  User,
   MoreHorizontal,
   X,
-  Plus,
+  LayoutDashboard,
+  FilePlus2,
+  Sprout,
 } from 'lucide-react';
 import { InstallAppButton } from './InstallAppButton';
 import { useLanguage } from '@/context/LanguageContext';
+import { useTopBar } from '@/context/TopBarContext';
 import type { TranslationKey } from '@/lib/translations';
 
 const NAV_ITEMS: Array<{
   href: string;
   labelKey: TranslationKey;
-  shortKey: TranslationKey;
-  icon: typeof LayoutDashboard;
+  icon: typeof Home;
 }> = [
-  { href: '/', labelKey: 'navDashboard', shortKey: 'navDashboard', icon: LayoutDashboard },
-  { href: '/billing', labelKey: 'navNewBill', shortKey: 'navNewBill', icon: FilePlus2 },
-  { href: '/bills', labelKey: 'navBillsFull', shortKey: 'navHistory', icon: ReceiptText },
-  { href: '/clients', labelKey: 'navClientsFull', shortKey: 'navClients', icon: Users },
-  { href: '/items', labelKey: 'navItemsFull', shortKey: 'navItems', icon: Sprout },
-  { href: '/expenses', labelKey: 'navExpenses', shortKey: 'navExpenses', icon: Wallet },
-  { href: '/settings', labelKey: 'navSettingsFull', shortKey: 'navSettings', icon: Settings },
+  { href: '/', labelKey: 'navDashboard', icon: Home },
+  { href: '/billing', labelKey: 'navNewBill', icon: Plus },
+  { href: '/bills', labelKey: 'navBillsFull', icon: ReceiptText },
+  { href: '/clients', labelKey: 'navClientsFull', icon: Users },
+  { href: '/items', labelKey: 'navItemsFull', icon: Box },
+  { href: '/expenses', labelKey: 'navExpenses', icon: Wallet },
+  { href: '/settings', labelKey: 'navSettings', icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const { actions: topBarActions } = useTopBar();
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [shopName, setShopName] = useState('H.S. Vegetable');
+  const [hasPendingBaki, setHasPendingBaki] = useState(false);
 
   useEffect(() => {
     try {
@@ -63,6 +68,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
 
+    fetch('/api/dashboard', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.stats) {
+          setHasPendingBaki((data.stats.totalMarketBaki || 0) > 0);
+        }
+      })
+      .catch(() => {});
+
     const onSettingsUpdated = (e: Event) => {
       const detail = (e as CustomEvent<{ shopName?: string }>).detail;
       if (detail?.shopName) setShopName(detail.shopName);
@@ -72,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       active = false;
       window.removeEventListener('hsveg:settings-updated', onSettingsUpdated);
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     setMoreOpen(false);
@@ -108,70 +122,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-surface">
-      {/* Desktop Collapsible Sidebar */}
+    <div className="flex min-h-screen w-full overflow-x-clip bg-[#F4F7F5]">
+      {/* Dark Forest Green Desktop Sidebar — Fixed full-height so never leaves blank gap on scroll */}
       <aside
-        className={`no-print sticky top-0 hidden h-screen shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 md:flex ${
-          collapsed ? 'w-[72px]' : 'w-64'
+        className={`no-print fixed inset-y-0 left-0 z-40 hidden h-[100dvh] flex-col overflow-hidden bg-gradient-to-b from-[#0C3C1D] via-[#093218] to-[#092A15] text-white transition-[width] duration-200 md:flex ${
+          collapsed ? 'w-[76px]' : 'w-[244px]'
         }`}
       >
+        {/* Brand Header */}
         <div
-          className={`flex h-16 items-center border-b border-slate-100 ${
-            collapsed ? 'justify-center px-2' : 'justify-between px-4'
+          className={`relative z-10 flex h-20 items-center ${
+            collapsed ? 'justify-center px-2' : 'gap-3 px-5'
           }`}
         >
           <Link
             href="/"
-            className={`flex items-center gap-2.5 overflow-hidden ${
+            className={`flex items-center gap-3 overflow-hidden ${
               collapsed ? 'justify-center' : ''
             }`}
             title={shopName}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FDF5E8] shadow-md ring-2 ring-white/25">
               <img
                 src="/logo.png?v=2"
                 alt={shopName}
-                className="h-full w-full object-contain p-0.5"
+                className="h-full w-full object-cover"
               />
             </span>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold leading-tight text-slate-900">
+                <p className="truncate text-[15px] font-bold leading-tight text-white">
                   {shopName}
                 </p>
-                <p className="truncate text-[11px] font-medium text-slate-500">
+                <p className="mt-0.5 truncate text-[11px] font-medium text-emerald-200/80">
                   {t('wholesaleAndKhata')}
                 </p>
               </div>
             )}
           </Link>
-          {!collapsed && (
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-              title="Collapse sidebar"
-              aria-label="Collapse sidebar"
-            >
-              <PanelLeftClose className="h-4 w-4" />
-            </button>
-          )}
         </div>
 
-        <div className="px-3 pt-4">
-          <Link
-            href="/billing"
-            className={`btn-primary w-full ${
-              collapsed ? 'px-0 py-2.5' : 'py-2.5'
-            }`}
-            title={t('navNewBill')}
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{t('navNewBill')}</span>}
-          </Link>
-        </div>
-
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        {/* Navigation Items */}
+        <nav className="relative z-10 flex-1 space-y-1 overflow-y-auto px-3 pt-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -180,17 +172,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 title={collapsed ? t(item.labelKey) : undefined}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] transition-all ${
                   collapsed ? 'justify-center px-0' : ''
                 } ${
                   active
-                    ? 'bg-brand-50 font-semibold text-brand-700'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'bg-gradient-to-r from-[#23A455] to-[#16A34A] font-semibold text-white shadow-[0_6px_16px_rgba(22,163,74,0.35)]'
+                    : 'font-medium text-emerald-50/85 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <Icon
-                  className={`h-[18px] w-[18px] shrink-0 ${
-                    active ? 'text-brand-600' : 'text-slate-400'
+                  className={`h-[19px] w-[19px] shrink-0 ${
+                    active ? 'text-white' : 'text-emerald-100/80'
                   }`}
                 />
                 {!collapsed && (
@@ -201,36 +193,106 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-slate-100 p-3">
-          {collapsed ? (
-            <>
-              <InstallAppButton variant="sidebar-collapsed" />
-              <button
-                type="button"
-                onClick={toggleCollapsed}
-                className="flex w-full items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                title="Expand sidebar"
-                aria-label="Expand sidebar"
-              >
-                <PanelLeftOpen className="h-4 w-4" />
-              </button>
-            </>
-          ) : (
-            <>
-              <InstallAppButton variant="sidebar" />
-              <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-                <p className="font-semibold text-slate-700">
-                  {t('mandiBillingPro')}
-                </p>
-                <p>{t('printTagline')}</p>
-              </div>
-            </>
+        {/* Bottom Decorative Vegetable Basket + Glass Info Card */}
+        <div className="relative mt-auto shrink-0 pt-2">
+          {!collapsed && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none relative -mb-2 h-40 w-full overflow-hidden"
+            >
+              <img
+                src="/sidebar-veggies.png"
+                alt=""
+                className="h-full w-full object-cover object-center"
+                style={{
+                  maskImage:
+                    'linear-gradient(to bottom, transparent 0%, black 22%, black 85%, transparent 100%)',
+                  WebkitMaskImage:
+                    'linear-gradient(to bottom, transparent 0%, black 22%, black 85%, transparent 100%)',
+                }}
+              />
+            </div>
           )}
+
+          <div className="relative z-10 px-3 pb-3.5">
+            {collapsed ? (
+              <InstallAppButton variant="sidebar-collapsed" />
+            ) : (
+              <>
+                <InstallAppButton variant="sidebar" />
+                <Link
+                  href="/settings"
+                  className="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 backdrop-blur-sm transition hover:bg-white/15"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-emerald-100">
+                    <ReceiptText className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-white">
+                      {shopName}
+                    </p>
+                    <p className="truncate text-[10px] text-emerald-100/75">
+                      {t('printTagline')}
+                    </p>
+                  </div>
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+      <div
+        className={`flex min-w-0 flex-1 flex-col overflow-x-clip transition-[padding] duration-200 ${
+          collapsed ? 'md:pl-[76px]' : 'md:pl-[244px]'
+        }`}
+      >
+        {/* Clean White Desktop Top Bar */}
+        <header className="no-print sticky top-0 z-30 hidden h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white px-5 md:flex lg:px-7">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label="Toggle sidebar"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+
+          <div className="flex min-w-0 items-center gap-2.5">
+            {topBarActions ?? (
+              <Link
+                href="/billing"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#1E9B4B] to-[#15803D] px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-105"
+              >
+                <Plus className="h-4 w-4" />
+                {t('navNewBill')}
+              </Link>
+            )}
+
+            <div className="ml-1 flex items-center gap-2 border-l border-slate-200 pl-3">
+              <Link
+                href="/clients"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                title={t('totalMarketBaki')}
+              >
+                <Bell className="h-[18px] w-[18px]" />
+                {hasPendingBaki && (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                )}
+              </Link>
+              <Link
+                href="/settings"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-200 hover:text-slate-900"
+                title={t('navSettingsFull')}
+              >
+                <User className="h-[18px] w-[18px]" />
+              </Link>
+            </div>
+          </div>
+        </header>
+
         {/* Sticky Mobile Top Header with Logo & Page Title */}
         <header className="no-print sticky top-0 z-30 flex h-14 items-center border-b border-slate-200 bg-white/95 px-3 backdrop-blur md:hidden">
           <Link href="/" className="flex min-w-0 items-center gap-2.5">
@@ -252,8 +314,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </header>
 
-        <main className="flex-1 overflow-x-hidden px-3 pb-24 pt-4 sm:px-6 md:px-8 md:pb-6 md:pt-6">
-          <div className="mx-auto w-full max-w-7xl">{children}</div>
+        <main className="flex-1 overflow-x-hidden px-3 pb-24 pt-4 sm:px-6 md:px-6 md:pb-8 md:pt-5 lg:px-7">
+          <div className="mx-auto w-full max-w-[1380px]">{children}</div>
         </main>
       </div>
 
@@ -275,7 +337,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : 'flex h-8 w-8 items-center justify-center rounded-full text-slate-700 transition-all'
               }
             >
-              <LayoutDashboard className={isActive('/') ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
+              <LayoutDashboard
+                className={isActive('/') ? 'h-4 w-4' : 'h-[18px] w-[18px]'}
+              />
             </span>
             <span
               className={
@@ -300,7 +364,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : 'flex h-8 w-8 items-center justify-center rounded-full text-slate-700 transition-all'
               }
             >
-              <Users className={isActive('/clients') ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
+              <Users
+                className={
+                  isActive('/clients') ? 'h-4 w-4' : 'h-[18px] w-[18px]'
+                }
+              />
             </span>
             <span
               className={
@@ -325,7 +393,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : 'flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 transition-all'
               }
             >
-              <FilePlus2 className={isActive('/billing') ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
+              <FilePlus2
+                className={
+                  isActive('/billing') ? 'h-4 w-4' : 'h-[18px] w-[18px]'
+                }
+              />
             </span>
             <span
               className={
@@ -350,7 +422,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : 'flex h-8 w-8 items-center justify-center rounded-full text-slate-700 transition-all'
               }
             >
-              <ReceiptText className={isActive('/bills') ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
+              <ReceiptText
+                className={isActive('/bills') ? 'h-4 w-4' : 'h-[18px] w-[18px]'}
+              />
             </span>
             <span
               className={
@@ -431,9 +505,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { href: '/expenses', labelKey: 'navExpenses' as TranslationKey, icon: Wallet },
-                { href: '/items', labelKey: 'navItemsFull' as TranslationKey, icon: Sprout },
-                { href: '/settings', labelKey: 'navSettings' as TranslationKey, icon: Settings },
+                {
+                  href: '/expenses',
+                  labelKey: 'navExpenses' as TranslationKey,
+                  icon: Wallet,
+                },
+                {
+                  href: '/items',
+                  labelKey: 'navItemsFull' as TranslationKey,
+                  icon: Sprout,
+                },
+                {
+                  href: '/settings',
+                  labelKey: 'navSettings' as TranslationKey,
+                  icon: Settings,
+                },
               ].map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
