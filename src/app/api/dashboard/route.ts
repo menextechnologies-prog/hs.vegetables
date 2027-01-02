@@ -4,11 +4,12 @@ import { getDb } from '@/db';
 import {
   bills,
   billItems,
+  billPayments,
   clients,
   expenses,
   ledgerTransactions,
 } from '@/db/schema';
-import { computeClientSummary } from '@/lib/accounting';
+import { computeClientSummary, normalizeBillStatus } from '@/lib/accounting';
 import { getTodayISO, round2, round3 } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -26,29 +27,67 @@ export async function GET(req: NextRequest) {
       .from(bills)
       .where(eq(bills.billDate, date))
       .orderBy(desc(bills.id))
-      .all();
+      .all()
+      .map((b) => ({
+        ...b,
+        paymentStatus: normalizeBillStatus(b.paymentStatus),
+      }));
+
+    // Subtract subsequent Jama settlements from bill.paidAmount so Cash Sales
+    // strictly reflects cash collected at billing time (zero double counting with Total Jama!)
+    const billIds = todayBills.map((b) => b.id);
+    const settledCashByBill = new Map<number, number>();
+    if (billIds.length > 0) {
+      const paymentRows = db
+        .select({
+          billId: billPayments.billId,
+          amountPaid: billPayments.amountPaid,
+        })
+        .from(billPayments)
+        .where(inArray(billPayments.billId, billIds))
+        .all();
+
+      for (const row of paymentRows) {
+        settledCashByBill.set(
+          row.billId,
+          (settledCashByBill.get(row.billId) || 0) + row.amountPaid
+        );
+      }
+    }
 
     let totalSales = 0;
     let cashSales = 0;
     let bakiSales = 0;
     let cashBillCount = 0;
+    let paidBillCount = 0;
     let bakiBillCount = 0;
     let partialBillCount = 0;
 
     for (const bill of todayBills) {
+      const settledLaterCash = settledCashByBill.get(bill.id) || 0;
+      const initialCash = round2(Math.max(0, bill.paidAmount - settledLaterCash));
+      const initialBaki = round2(Math.max(0, bill.grandTotal - initialCash));
+
       totalSales += bill.grandTotal;
-      cashSales += bill.paidAmount;
-      bakiSales += bill.remainingAmount;
-      if (bill.paymentStatus === 'Cash') cashBillCount++;
-      else if (bill.paymentStatus === 'Baki') bakiBillCount++;
+      cashSales += initialCash;
+      bakiSales += initialBaki;
+
+      if (bill.paymentStatus === 'CASH') cashBillCount++;
+      else if (bill.paymentStatus === 'PAID') paidBillCount++;
+      else if (bill.paymentStatus === 'BAKI') bakiBillCount++;
       else partialBillCount++;
     }
 
     // Item-wise breakdown for selected date
-    const billIds = todayBills.map((b) => b.id);
     const itemMap = new Map<
       string,
-      { itemName: string; totalQty: number; totalWeight: number; totalSales: number; lineCount: number }
+      {
+        itemName: string;
+        totalQty: number;
+        totalWeight: number;
+        totalSales: number;
+        lineCount: number;
+      }
     >();
 
     if (billIds.length > 0) {
@@ -87,7 +126,7 @@ export async function GET(req: NextRequest) {
       }))
       .sort((a, b) => b.totalSales - a.totalSales);
 
-    // Jama payments received on selected date
+    // Strictly count ONLY type = 'JAMA' as cash collected (exclude 'DISCOUNT')
     const allTodayLedger = db
       .select()
       .from(ledgerTransactions)
@@ -96,7 +135,9 @@ export async function GET(req: NextRequest) {
       .all();
 
     const todayJamaRows = allTodayLedger.filter((t) => t.type === 'JAMA');
+    const todayDiscountRows = allTodayLedger.filter((t) => t.type === 'DISCOUNT');
     const totalJama = todayJamaRows.reduce((s, t) => s + t.amount, 0);
+    const totalDiscount = todayDiscountRows.reduce((s, t) => s + t.amount, 0);
 
     // Expenses on selected date
     const todayExpenses = db
@@ -140,9 +181,11 @@ export async function GET(req: NextRequest) {
         bakiSales: round2(bakiSales),
         totalBills: todayBills.length,
         cashBillCount,
+        paidBillCount,
         bakiBillCount,
         partialBillCount,
         totalJama: round2(totalJama),
+        totalDiscount: round2(totalDiscount),
         jamaCount: todayJamaRows.length,
         totalExpenses: round2(totalExpenses),
         expenseCount: todayExpenses.length,

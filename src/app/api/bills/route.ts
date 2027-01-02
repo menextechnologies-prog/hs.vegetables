@@ -4,6 +4,7 @@ import { getDb } from '@/db';
 import {
   bills,
   billItems,
+  billPayments,
   clients,
   ledgerTransactions,
   crateTransactions,
@@ -15,6 +16,7 @@ import {
   getFullBillView,
   getOrCreateShopSettings,
   isBillNumberTaken,
+  normalizeBillStatus,
 } from '@/lib/accounting';
 import { billInputSchema } from '@/lib/validation';
 import { handleApiError, parsePositiveInt } from '@/lib/api-utils';
@@ -25,7 +27,7 @@ export async function GET(req: NextRequest) {
   try {
     const db = getDb();
     const q = (req.nextUrl.searchParams.get('q') || '').trim().toLowerCase();
-    const status = req.nextUrl.searchParams.get('status') || '';
+    const statusParam = (req.nextUrl.searchParams.get('status') || '').trim().toUpperCase();
     const from = req.nextUrl.searchParams.get('from') || '';
     const to = req.nextUrl.searchParams.get('to') || '';
     const clientIdParam = req.nextUrl.searchParams.get('clientId');
@@ -38,13 +40,17 @@ export async function GET(req: NextRequest) {
       .select()
       .from(bills)
       .orderBy(desc(bills.billDate), desc(bills.id))
-      .all();
+      .all()
+      .map((b) => ({
+        ...b,
+        paymentStatus: normalizeBillStatus(b.paymentStatus),
+      }));
 
     if (clientId) {
       rows = rows.filter((b) => b.clientId === clientId);
     }
-    if (status && ['Cash', 'Baki', 'Partial'].includes(status)) {
-      rows = rows.filter((b) => b.paymentStatus === status);
+    if (statusParam && ['CASH', 'PAID', 'PARTIAL', 'BAKI'].includes(statusParam)) {
+      rows = rows.filter((b) => b.paymentStatus === statusParam);
     }
     if (from) {
       rows = rows.filter((b) => b.billDate >= from);
@@ -68,9 +74,9 @@ export async function GET(req: NextRequest) {
         );
       });
 
-    // Attach item count for list preview
     const ids = enriched.map((b) => b.id);
     const itemCountMap = new Map<number, number>();
+    const settlementCountMap = new Map<number, number>();
     if (ids.length > 0) {
       const items = db
         .select({ billId: billItems.billId })
@@ -80,11 +86,24 @@ export async function GET(req: NextRequest) {
       for (const row of items) {
         itemCountMap.set(row.billId, (itemCountMap.get(row.billId) || 0) + 1);
       }
+
+      const payments = db
+        .select({ billId: billPayments.billId })
+        .from(billPayments)
+        .where(inArray(billPayments.billId, ids))
+        .all();
+      for (const row of payments) {
+        settlementCountMap.set(
+          row.billId,
+          (settlementCountMap.get(row.billId) || 0) + 1
+        );
+      }
     }
 
     const withCounts = enriched.map((b) => ({
       ...b,
       itemCount: itemCountMap.get(b.id) || 0,
+      settlementCount: settlementCountMap.get(b.id) || 0,
     }));
 
     const nextBill = generateNextBillNumber();
@@ -147,7 +166,7 @@ export async function POST(req: NextRequest) {
           billNumber: finalBillNumber,
           clientId: data.clientId,
           billDate: data.billDate,
-          paymentStatus: data.paymentStatus,
+          paymentStatus: totals.normalizedStatus,
           paymentMode: data.paymentMode,
           totalQty: totals.totalQty,
           totalWeight: totals.totalWeight,
@@ -157,6 +176,7 @@ export async function POST(req: NextRequest) {
           tolaiAmount: totals.tolaiAmount,
           grandTotal: totals.grandTotal,
           paidAmount: totals.paidAmount,
+          discountAmount: 0,
           remainingAmount: totals.remainingAmount,
           cratesGiven: data.cratesGiven,
           cratesReturned: data.cratesReturned,
@@ -183,8 +203,10 @@ export async function POST(req: NextRequest) {
       }
 
       if (totals.remainingAmount > 0) {
-        const noteParts = [`Bill #${finalBillNumber} (${data.paymentStatus})`];
-        if (data.paymentStatus === 'Partial' && totals.paidAmount > 0) {
+        const noteParts = [
+          `Bill #${finalBillNumber} (${totals.normalizedStatus})`,
+        ];
+        if (totals.normalizedStatus === 'PARTIAL' && totals.paidAmount > 0) {
           noteParts.push(
             `Total ₹${totals.grandTotal.toFixed(2)}, Paid ₹${totals.paidAmount.toFixed(2)}`
           );
@@ -193,6 +215,7 @@ export async function POST(req: NextRequest) {
           .values({
             clientId: data.clientId,
             billId: insertedBill.id,
+            relatedLedgerId: null,
             date: data.billDate,
             type: 'UDHAR',
             amount: totals.remainingAmount,
@@ -217,7 +240,6 @@ export async function POST(req: NextRequest) {
           .run();
       }
 
-      // Advance sequential bill number counter
       let candidate = finalBillNumber;
       if (settings.billPrefix && candidate.startsWith(settings.billPrefix)) {
         candidate = candidate.slice(settings.billPrefix.length);

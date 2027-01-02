@@ -42,9 +42,11 @@ interface DashboardData {
     bakiSales: number;
     totalBills: number;
     cashBillCount: number;
+    paidBillCount?: number;
     bakiBillCount: number;
     partialBillCount: number;
     totalJama: number;
+    totalDiscount?: number;
     jamaCount: number;
     totalExpenses: number;
     expenseCount: number;
@@ -241,6 +243,11 @@ export default function DashboardPage() {
           </div>
           <p className="mt-2.5 border-t border-slate-100 pt-2 text-[11px] font-medium text-slate-500 sm:text-xs">
             {s?.jamaCount || 0} {t('paymentsCollected')}
+            {(s?.totalDiscount || 0) > 0 && (
+              <span className="mt-0.5 block font-semibold text-amber-700">
+                {t('discountShort')}: {formatINR(s?.totalDiscount || 0)}
+              </span>
+            )}
           </p>
         </div>
 
@@ -521,9 +528,11 @@ export default function DashboardPage() {
                       </span>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          bill.paymentStatus === 'Cash'
+                          bill.paymentStatus.toUpperCase() === 'CASH'
                             ? 'bg-emerald-100 text-emerald-800'
-                            : bill.paymentStatus === 'Baki'
+                            : bill.paymentStatus.toUpperCase() === 'PAID'
+                            ? 'bg-teal-100 text-teal-800'
+                            : bill.paymentStatus.toUpperCase() === 'BAKI'
                             ? 'bg-red-100 text-red-700'
                             : 'bg-amber-100 text-amber-800'
                         }`}

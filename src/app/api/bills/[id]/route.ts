@@ -4,17 +4,21 @@ import { getDb } from '@/db';
 import {
   bills,
   billItems,
+  billPayments,
   clients,
   ledgerTransactions,
   crateTransactions,
 } from '@/db/schema';
 import {
   computeBillTotals,
+  getBillSettlementTotals,
   getFullBillView,
   isBillNumberTaken,
+  resolveBillStatusAfterSettlement,
 } from '@/lib/accounting';
 import { billInputSchema } from '@/lib/validation';
 import { handleApiError, parsePositiveInt } from '@/lib/api-utils';
+import { round2 } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,6 +82,17 @@ export async function PUT(
       );
     }
 
+    const settlements = getBillSettlementTotals(id);
+    if (settlements.count > 0 && existing.clientId !== data.clientId) {
+      return NextResponse.json(
+        {
+          error:
+            'Cannot change customer on a bill that has Jama settlements. Delete the linked Jama entry first.',
+        },
+        { status: 409 }
+      );
+    }
+
     const totals = computeBillTotals({
       items: data.items,
       commissionPercent: data.commissionPercent,
@@ -87,8 +102,39 @@ export async function PUT(
       paidAmount: data.paidAmount,
     });
 
+    // If bill already has Jama/Discount settlements linked, preserve them safely
+    const combinedPaid = round2(totals.paidAmount + settlements.settledCash);
+    const combinedDiscount = round2(settlements.settledDiscount);
+
+    if (
+      settlements.count > 0 &&
+      combinedPaid + combinedDiscount > totals.grandTotal + 0.01
+    ) {
+      return NextResponse.json(
+        {
+          error: `This bill already has ₹${round2(
+            settlements.settledCash + settlements.settledDiscount
+          ).toFixed(
+            2
+          )} settled via Jama/Discount. Delete the linked Jama entry before reducing the bill total or marking it paid.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    const finalPayment = resolveBillStatusAfterSettlement({
+      grandTotal: totals.grandTotal,
+      paidAmount: combinedPaid,
+      discountAmount: combinedDiscount,
+      hasSettlements: settlements.count > 0,
+    });
+
+    // The UDHAR ledger row represents the original unpaid credit at billing time
+    const originalCreditUdhar = round2(
+      Math.max(0, totals.grandTotal - totals.paidAmount)
+    );
+
     const now = new Date().toISOString();
-    // Preserve original createdAt so chronological Khata order remains intact
     const ledgerTimestamp = existing.createdAt;
 
     db.transaction((tx) => {
@@ -97,7 +143,7 @@ export async function PUT(
           billNumber: finalBillNumber,
           clientId: data.clientId,
           billDate: data.billDate,
-          paymentStatus: data.paymentStatus,
+          paymentStatus: finalPayment.paymentStatus,
           paymentMode: data.paymentMode,
           totalQty: totals.totalQty,
           totalWeight: totals.totalWeight,
@@ -106,8 +152,9 @@ export async function PUT(
           commissionAmount: totals.commissionAmount,
           tolaiAmount: totals.tolaiAmount,
           grandTotal: totals.grandTotal,
-          paidAmount: totals.paidAmount,
-          remainingAmount: totals.remainingAmount,
+          paidAmount: finalPayment.paidAmount,
+          discountAmount: finalPayment.discountAmount,
+          remainingAmount: finalPayment.remainingAmount,
           cratesGiven: data.cratesGiven,
           cratesReturned: data.cratesReturned,
           notes: data.notes,
@@ -135,9 +182,11 @@ export async function PUT(
       tx.delete(ledgerTransactions)
         .where(eq(ledgerTransactions.billId, id))
         .run();
-      if (totals.remainingAmount > 0) {
-        const noteParts = [`Bill #${finalBillNumber} (${data.paymentStatus})`];
-        if (data.paymentStatus === 'Partial' && totals.paidAmount > 0) {
+      if (originalCreditUdhar > 0) {
+        const noteParts = [
+          `Bill #${finalBillNumber} (${totals.normalizedStatus})`,
+        ];
+        if (totals.normalizedStatus === 'PARTIAL' && totals.paidAmount > 0) {
           noteParts.push(
             `Total ₹${totals.grandTotal.toFixed(2)}, Paid ₹${totals.paidAmount.toFixed(2)}`
           );
@@ -146,9 +195,10 @@ export async function PUT(
           .values({
             clientId: data.clientId,
             billId: id,
+            relatedLedgerId: null,
             date: data.billDate,
             type: 'UDHAR',
-            amount: totals.remainingAmount,
+            amount: originalCreditUdhar,
             paymentMode: null,
             notes: noteParts.join(' - '),
             createdAt: ledgerTimestamp,
@@ -197,7 +247,23 @@ export async function DELETE(
       return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
     }
 
-    // Cascade deletes billItems, ledgerTransactions, and crateTransactions linked to this bill
+    // Prevent silently wiping settled Jama payment allocations
+    const linkedPayments = db
+      .select({ id: billPayments.id })
+      .from(billPayments)
+      .where(eq(billPayments.billId, id))
+      .all();
+
+    if (linkedPayments.length > 0) {
+      return NextResponse.json(
+        {
+          error: `This bill has ${linkedPayments.length} Jama settlement(s) linked to it. Delete the linked Jama entry from the client's Khata first before deleting this bill.`,
+          settlementCount: linkedPayments.length,
+        },
+        { status: 409 }
+      );
+    }
+
     db.delete(bills).where(eq(bills.id, id)).run();
 
     return NextResponse.json({ success: true });

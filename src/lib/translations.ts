@@ -62,10 +62,27 @@ const en = {
 
   // Payment status & modes
   statusCash: 'Cash',
+  statusPaid: 'Paid / Cleared',
   statusBaki: 'Baki',
   statusBakiFull: 'Baki (Udhar)',
   statusPartial: 'Partial',
   allStatuses: 'All Statuses',
+  discountLabel: 'Discount (Kasar)',
+  discountShort: 'Discount',
+  pendingBills: 'Pending Bills',
+  selectAll: 'Select All',
+  deselectAll: 'Clear All',
+  selectedBillsTotal: 'Selected Bills Total',
+  amountReceived: 'Amount Received',
+  totalSettled: 'Total Settled',
+  remainingOnSelected: 'Remaining on Selected',
+  billsWillBeCleared: 'Bill(s) will be cleared!',
+  onAccountJama: 'On-Account Jama (No bill selected)',
+  noPendingBills: 'No pending bills — payment will be saved on account.',
+  alreadyPaidLabel: 'Already Paid',
+  loadingPendingBills: 'Loading pending bills...',
+  discountTodayLabel: 'Today Discount (Kasar)',
+  saveSettlement: 'Save Jama',
   modeCash: 'Cash',
   modeUPI: 'UPI',
   modeBank: 'Bank',
@@ -413,10 +430,27 @@ const gu: Record<TranslationKey, string> = {
 
   // Payment status & modes
   statusCash: 'રોકડ',
+  statusPaid: 'ચૂકતે',
   statusBaki: 'બાકી',
   statusBakiFull: 'બાકી (ઉધાર)',
   statusPartial: 'અંશતઃ',
   allStatuses: 'બધી સ્થિતિ',
+  discountLabel: 'વટાવ (કસર)',
+  discountShort: 'કસર',
+  pendingBills: 'બાકી બીલો',
+  selectAll: 'બધા પસંદ કરો',
+  deselectAll: 'બધા હટાવો',
+  selectedBillsTotal: 'પસંદ કરેલ બીલ બાકી',
+  amountReceived: 'જમા લીધેલ રકમ',
+  totalSettled: 'કુલ ચૂકતે રકમ',
+  remainingOnSelected: 'હજુ બાકી',
+  billsWillBeCleared: 'બીલ ચૂકતે થઈ જશે!',
+  onAccountJama: 'ખાતા પર સીધી જમા',
+  noPendingBills: 'કોઈ બાકી બીલ નથી — સીધી ખાતા પર જમા થશે.',
+  alreadyPaidLabel: 'ચૂકવેલ',
+  loadingPendingBills: 'બાકી બીલો લોડ થાય છે...',
+  discountTodayLabel: 'આજની કસર (વટાવ)',
+  saveSettlement: 'જમા સેવ કરો',
   modeCash: 'રોકડ',
   modeUPI: 'UPI',
   modeBank: 'બેંક',
@@ -709,9 +743,11 @@ export function translatePaymentStatus(
   status: string,
   t: (k: TranslationKey) => string
 ): string {
-  if (status === 'Cash') return t('statusCash');
-  if (status === 'Baki') return t('statusBaki');
-  if (status === 'Partial') return t('statusPartial');
+  const up = String(status || '').toUpperCase();
+  if (up === 'CASH') return t('statusCash');
+  if (up === 'PAID') return t('statusPaid');
+  if (up === 'BAKI') return t('statusBaki');
+  if (up === 'PARTIAL') return t('statusPartial');
   return status;
 }
 

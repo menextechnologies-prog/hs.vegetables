@@ -291,6 +291,11 @@ export default function ClientDetailPage() {
             <p className="truncate text-emerald-700">
               {t('jama')}: {formatINR(summary.totalJama)}
             </p>
+            {(summary.totalDiscount || 0) > 0 && (
+              <p className="truncate text-xs text-amber-700">
+                {t('discountShort')}: {formatINR(summary.totalDiscount || 0)}
+              </p>
+            )}
           </div>
           <p className="mt-1 text-[11px] text-slate-500">
             {summary.billCount} {t('bills')}
@@ -408,14 +413,23 @@ export default function ClientDetailPage() {
                             ? `Bill #${tx.billNumber}`
                             : tx.type === 'JAMA'
                             ? t('paymentReceivedFallback')
+                            : tx.type === 'DISCOUNT'
+                            ? t('discountLabel')
                             : t('udhar'))}
                       </p>
+                      {tx.type === 'DISCOUNT' && (
+                        <span className="mt-0.5 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          {t('discountLabel')}
+                        </span>
+                      )}
                     </div>
                     <div className="shrink-0 text-right">
                       <p
                         className={`text-sm font-bold tabular-nums ${
                           tx.type === 'UDHAR'
                             ? 'text-red-700'
+                            : tx.type === 'DISCOUNT'
+                            ? 'text-amber-700'
                             : 'text-emerald-700'
                         }`}
                       >
@@ -506,8 +520,15 @@ export default function ClientDetailPage() {
                               ? `Bill #${tx.billNumber}`
                               : tx.type === 'JAMA'
                               ? t('paymentReceivedFallback')
+                              : tx.type === 'DISCOUNT'
+                              ? t('discountLabel')
                               : t('udhar'))}
                         </div>
+                        {tx.type === 'DISCOUNT' && (
+                          <span className="mt-0.5 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            {t('discountLabel')}
+                          </span>
+                        )}
                         {tx.paymentMode && (
                           <span className="mt-0.5 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
                             {translatePaymentMode(tx.paymentMode, t)}
@@ -517,8 +538,18 @@ export default function ClientDetailPage() {
                       <td className="px-4 py-3 text-right font-semibold tabular-nums text-red-700">
                         {tx.type === 'UDHAR' ? formatINR(tx.amount) : '—'}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">
-                        {tx.type === 'JAMA' ? formatINR(tx.amount) : '—'}
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                        {tx.type === 'JAMA' ? (
+                          <span className="text-emerald-700">
+                            {formatINR(tx.amount)}
+                          </span>
+                        ) : tx.type === 'DISCOUNT' ? (
+                          <span className="text-amber-700">
+                            {formatINR(tx.amount)} ({t('discountShort')})
+                          </span>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
                         {formatINR(tx.runningBalance ?? 0)}
@@ -557,6 +588,11 @@ export default function ClientDetailPage() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-emerald-700">
                     {formatINR(period.totalJama)}
+                    {(period.totalDiscount || 0) > 0 && (
+                      <div className="text-[11px] font-semibold text-amber-700">
+                        +{formatINR(period.totalDiscount || 0)} {t('discountShort')}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {formatINR(period.closingBalance)}
@@ -729,9 +765,11 @@ export default function ClientDetailPage() {
                         </span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            b.paymentStatus === 'Cash'
+                            b.paymentStatus === 'CASH'
                               ? 'bg-emerald-100 text-emerald-800'
-                              : b.paymentStatus === 'Baki'
+                              : b.paymentStatus === 'PAID'
+                              ? 'bg-teal-100 text-teal-800'
+                              : b.paymentStatus === 'BAKI'
                               ? 'bg-red-100 text-red-700'
                               : 'bg-amber-100 text-amber-800'
                           }`}
@@ -741,6 +779,11 @@ export default function ClientDetailPage() {
                       </div>
                       <p className="text-xs text-slate-500">
                         {formatDateDDMMYYYY(b.billDate)}
+                        {b.discountAmount > 0 && (
+                          <span className="ml-2 font-semibold text-amber-700">
+                            {t('discountShort')}: {formatINR(b.discountAmount)}
+                          </span>
+                        )}
                       </p>
                     </div>
                     <div className="text-right">
@@ -808,15 +851,22 @@ export default function ClientDetailPage() {
                       <td className="px-4 py-3">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                            b.paymentStatus === 'Cash'
+                            b.paymentStatus === 'CASH'
                               ? 'bg-emerald-100 text-emerald-800'
-                              : b.paymentStatus === 'Baki'
+                              : b.paymentStatus === 'PAID'
+                              ? 'bg-teal-100 text-teal-800'
+                              : b.paymentStatus === 'BAKI'
                               ? 'bg-red-100 text-red-700'
                               : 'bg-amber-100 text-amber-800'
                           }`}
                         >
                           {translatePaymentStatus(b.paymentStatus, t)}
                         </span>
+                        {b.discountAmount > 0 && (
+                          <p className="mt-0.5 text-[10px] font-semibold text-amber-700">
+                            {t('discountShort')}: {formatINR(b.discountAmount)}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
                         {formatINR(b.grandTotal)}

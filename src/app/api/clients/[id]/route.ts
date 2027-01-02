@@ -10,6 +10,7 @@ import {
 import {
   computeClientSummary,
   getOrCreateShopSettings,
+  normalizeBillStatus,
 } from '@/lib/accounting';
 import { clientSchema } from '@/lib/validation';
 import { handleApiError, parsePositiveInt } from '@/lib/api-utils';
@@ -43,7 +44,11 @@ export async function GET(
       .from(bills)
       .where(eq(bills.clientId, id))
       .orderBy(desc(bills.billDate), desc(bills.id))
-      .all();
+      .all()
+      .map((b) => ({
+        ...b,
+        paymentStatus: normalizeBillStatus(b.paymentStatus),
+      }));
 
     const billMap = new Map(allBills.map((b) => [b.id, b]));
 
@@ -60,7 +65,7 @@ export async function GET(
     const ledgerWithRunning = allLedger.map((tx) => {
       if (from && tx.date < from) {
         if (tx.type === 'UDHAR') periodOpeningBalance += tx.amount;
-        else periodOpeningBalance -= tx.amount;
+        else periodOpeningBalance -= tx.amount; // both JAMA and DISCOUNT reduce balance
       }
       if (tx.type === 'UDHAR') runningBalance += tx.amount;
       else runningBalance -= tx.amount;
@@ -82,13 +87,15 @@ export async function GET(
 
     let periodUdhar = 0;
     let periodJama = 0;
+    let periodDiscount = 0;
     for (const tx of filteredLedger) {
       if (tx.type === 'UDHAR') periodUdhar += tx.amount;
-      else periodJama += tx.amount;
+      else if (tx.type === 'JAMA') periodJama += tx.amount;
+      else if (tx.type === 'DISCOUNT') periodDiscount += tx.amount;
     }
 
     const periodClosingBalance = round2(
-      periodOpeningBalance + periodUdhar - periodJama
+      periodOpeningBalance + periodUdhar - periodJama - periodDiscount
     );
 
     const allCrates = db
@@ -132,6 +139,7 @@ export async function GET(
         openingBalance: round2(periodOpeningBalance),
         totalUdhar: round2(periodUdhar),
         totalJama: round2(periodJama),
+        totalDiscount: round2(periodDiscount),
         closingBalance: periodClosingBalance,
         openingCrates: periodOpeningCrates,
         closingCrates:

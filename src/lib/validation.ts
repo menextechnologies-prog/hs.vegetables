@@ -4,7 +4,16 @@ export const isoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
 
-export const paymentStatusSchema = z.enum(['Cash', 'Baki', 'Partial']);
+export const paymentStatusSchema = z
+  .enum(['CASH', 'BAKI', 'PARTIAL', 'PAID', 'Cash', 'Baki', 'Partial'])
+  .transform((v): 'CASH' | 'BAKI' | 'PARTIAL' | 'PAID' => {
+    const up = v.toUpperCase();
+    if (up === 'CASH') return 'CASH';
+    if (up === 'PAID') return 'PAID';
+    if (up === 'PARTIAL') return 'PARTIAL';
+    return 'BAKI';
+  });
+
 export const paymentModeSchema = z.enum(['Cash', 'UPI', 'Bank', 'Other']);
 
 export const EXPENSE_CATEGORIES = [
@@ -91,24 +100,65 @@ export const billInputSchema = z.object({
     .min(1, 'Add at least one item to the bill'),
 });
 
-export const jamaInputSchema = z.object({
-  clientId: z.coerce.number().int().positive('Please select a client'),
-  date: isoDateSchema,
-  type: z.enum(['JAMA', 'UDHAR']).optional().default('JAMA'),
-  amount: z.coerce.number().finite().positive('Amount must be greater than 0'),
-  paymentMode: paymentModeSchema.nullable().optional().default('Cash'),
-  notes: z.string().trim().max(500).optional().default(''),
-});
+export const jamaInputSchema = z
+  .object({
+    clientId: z.coerce.number().int().positive('Please select a client'),
+    date: isoDateSchema,
+    type: z.enum(['JAMA', 'UDHAR', 'DISCOUNT']).optional().default('JAMA'),
+    amount: z.coerce.number().finite().min(0, 'Amount cannot be negative').default(0),
+    discountAmount: z.coerce
+      .number()
+      .finite()
+      .min(0, 'Discount cannot be negative')
+      .optional()
+      .default(0),
+    paymentMode: paymentModeSchema.nullable().optional().default('Cash'),
+    notes: z.string().trim().max(500).optional().default(''),
+    selectedBillIds: z
+      .array(z.coerce.number().int().positive())
+      .optional()
+      .default([]),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === 'UDHAR') {
+      if (data.amount <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['amount'],
+          message: 'Amount must be greater than 0',
+        });
+      }
+    } else if (data.type === 'DISCOUNT') {
+      const disc = data.discountAmount > 0 ? data.discountAmount : data.amount;
+      if (disc <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['discountAmount'],
+          message: 'Discount amount must be greater than 0',
+        });
+      }
+    } else {
+      if (data.amount <= 0 && data.discountAmount <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['amount'],
+          message: 'Enter an amount received or a discount (kasar) greater than 0',
+        });
+      }
+    }
+  });
 
-export const crateInputSchema = z.object({
-  clientId: z.coerce.number().int().positive('Please select a client'),
-  date: isoDateSchema,
-  cratesGiven: z.coerce.number().int().min(0).optional().default(0),
-  cratesReturned: z.coerce.number().int().min(0).optional().default(0),
-  notes: z.string().trim().max(500).optional().default(''),
-}).refine((d) => d.cratesGiven > 0 || d.cratesReturned > 0, {
-  message: 'Enter crates given or crates returned',
-});
+export const crateInputSchema = z
+  .object({
+    clientId: z.coerce.number().int().positive('Please select a client'),
+    date: isoDateSchema,
+    cratesGiven: z.coerce.number().int().min(0).optional().default(0),
+    cratesReturned: z.coerce.number().int().min(0).optional().default(0),
+    notes: z.string().trim().max(500).optional().default(''),
+  })
+  .refine((d) => d.cratesGiven > 0 || d.cratesReturned > 0, {
+    message: 'Enter crates given or crates returned',
+  });
 
 export const expenseInputSchema = z.object({
   date: isoDateSchema,

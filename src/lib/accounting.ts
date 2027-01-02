@@ -4,6 +4,7 @@ import {
   clients,
   bills,
   billItems,
+  billPayments,
   ledgerTransactions,
   crateTransactions,
   shopSettings,
@@ -14,11 +15,14 @@ import {
 } from '@/db/schema';
 import { round2, round3 } from '@/lib/format';
 
+export type BillStatus = 'CASH' | 'PAID' | 'PARTIAL' | 'BAKI';
+
 export interface ClientSummary {
   clientId: number;
   currentBalance: number;
   totalUdhar: number;
   totalJama: number;
+  totalDiscount: number;
   totalPendingCrates: number;
   totalCratesGiven: number;
   totalCratesReturned: number;
@@ -43,6 +47,17 @@ export interface FullBillView extends Bill {
   items: BillItem[];
   snapshot: BillAccountSnapshot;
   settings: ShopSettings;
+  settledCashAmount: number;
+  settledDiscountAmount: number;
+  settlementCount: number;
+}
+
+export function normalizeBillStatus(raw: string | null | undefined): BillStatus {
+  const upper = String(raw || '').trim().toUpperCase();
+  if (upper === 'CASH') return 'CASH';
+  if (upper === 'PAID') return 'PAID';
+  if (upper === 'PARTIAL') return 'PARTIAL';
+  return 'BAKI';
 }
 
 export function getOrCreateShopSettings(): ShopSettings {
@@ -121,6 +136,7 @@ export function computeClientSummary(client: Client): ClientSummary {
 
   let totalUdhar = 0;
   let totalJama = 0;
+  let totalDiscount = 0;
   let lastJamaRow: (typeof ledgerRows)[number] | null = null;
 
   for (const tx of ledgerRows) {
@@ -135,6 +151,8 @@ export function computeClientSummary(client: Client): ClientSummary {
       ) {
         lastJamaRow = tx;
       }
+    } else if (tx.type === 'DISCOUNT') {
+      totalDiscount += tx.amount;
     }
   }
 
@@ -159,9 +177,12 @@ export function computeClientSummary(client: Client): ClientSummary {
 
   return {
     clientId: client.id,
-    currentBalance: round2(client.openingBalance + totalUdhar - totalJama),
+    currentBalance: round2(
+      client.openingBalance + totalUdhar - totalJama - totalDiscount
+    ),
     totalUdhar: round2(totalUdhar),
     totalJama: round2(totalJama),
+    totalDiscount: round2(totalDiscount),
     totalPendingCrates:
       client.openingPendingCrates + totalCratesGiven - totalCratesReturned,
     totalCratesGiven,
@@ -184,12 +205,6 @@ export function getClientSummaryById(clientId: number): ClientSummary | null {
   return computeClientSummary(client);
 }
 
-/**
- * Determines if a transaction chronologically precedes a given bill.
- * Used so reprinting an older bill shows the exact Previous Balance,
- * Last Jama, and Pending Crates as of that bill (while dynamically reflecting
- * edits/deletes of earlier records).
- */
 function isBeforeBill(
   txDate: string,
   txCreatedAt: string,
@@ -198,7 +213,6 @@ function isBeforeBill(
 ): boolean {
   if (txDate < bill.billDate) return true;
   if (txDate > bill.billDate) return false;
-  // Same date: compare creation time, breaking ties by bill id
   if (txCreatedAt < bill.createdAt) return true;
   if (txCreatedAt > bill.createdAt) return false;
   if (txBillId !== null && txBillId < bill.id) return true;
@@ -219,6 +233,7 @@ export function computeBillAccountSnapshot(
 
   let udharBefore = 0;
   let jamaBefore = 0;
+  let discountBefore = 0;
   let lastJamaRow: (typeof ledgerRows)[number] | null = null;
 
   for (const tx of ledgerRows) {
@@ -236,10 +251,14 @@ export function computeBillAccountSnapshot(
       ) {
         lastJamaRow = tx;
       }
+    } else if (tx.type === 'DISCOUNT') {
+      discountBefore += tx.amount;
     }
   }
 
-  const previousBalance = round2(client.openingBalance + udharBefore - jamaBefore);
+  const previousBalance = round2(
+    client.openingBalance + udharBefore - jamaBefore - discountBefore
+  );
   const billUnpaidAmount = round2(bill.remainingAmount);
   const totalPendingBalance = round2(previousBalance + billUnpaidAmount);
 
@@ -274,6 +293,32 @@ export function computeBillAccountSnapshot(
   };
 }
 
+export function getBillSettlementTotals(billId: number): {
+  settledCash: number;
+  settledDiscount: number;
+  count: number;
+} {
+  const db = getDb();
+  const rows = db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.billId, billId))
+    .all();
+
+  let settledCash = 0;
+  let settledDiscount = 0;
+  for (const r of rows) {
+    settledCash += r.amountPaid;
+    settledDiscount += r.discountApplied;
+  }
+
+  return {
+    settledCash: round2(settledCash),
+    settledDiscount: round2(settledDiscount),
+    count: rows.length,
+  };
+}
+
 export function getFullBillView(billId: number): FullBillView | null {
   const db = getDb();
   const bill = db.select().from(bills).where(eq(bills.id, billId)).get();
@@ -295,13 +340,18 @@ export function getFullBillView(billId: number): FullBillView | null {
 
   const snapshot = computeBillAccountSnapshot(bill, client);
   const settings = getOrCreateShopSettings();
+  const settlements = getBillSettlementTotals(bill.id);
 
   return {
     ...bill,
+    paymentStatus: normalizeBillStatus(bill.paymentStatus),
     client,
     items,
     snapshot,
     settings,
+    settledCashAmount: settlements.settledCash,
+    settledDiscountAmount: settlements.settledDiscount,
+    settlementCount: settlements.count,
   };
 }
 
@@ -316,7 +366,7 @@ export function computeBillTotals(input: {
   commissionPercent?: number | null;
   commissionAmount?: number;
   tolaiAmount?: number;
-  paymentStatus: 'Cash' | 'Baki' | 'Partial';
+  paymentStatus: 'CASH' | 'BAKI' | 'PARTIAL' | 'PAID';
   paidAmount?: number;
 }) {
   const computedItems = input.items.map((item, index) => {
@@ -358,19 +408,20 @@ export function computeBillTotals(input: {
   const tolaiAmount = round2(Math.max(0, Number(input.tolaiAmount || 0)));
   const grandTotal = round2(itemsSubtotal + commissionAmount + tolaiAmount);
 
-  let paidAmount = 0;
-  let remainingAmount = 0;
+  const status = normalizeBillStatus(input.paymentStatus);
+  let initialPaid = 0;
+  let initialRemaining = 0;
 
-  if (input.paymentStatus === 'Cash') {
-    paidAmount = grandTotal;
-    remainingAmount = 0;
-  } else if (input.paymentStatus === 'Baki') {
-    paidAmount = 0;
-    remainingAmount = grandTotal;
+  if (status === 'CASH' || status === 'PAID') {
+    initialPaid = grandTotal;
+    initialRemaining = 0;
+  } else if (status === 'BAKI') {
+    initialPaid = 0;
+    initialRemaining = grandTotal;
   } else {
     const rawPaid = round2(Math.max(0, Number(input.paidAmount || 0)));
-    paidAmount = Math.min(grandTotal, rawPaid);
-    remainingAmount = round2(grandTotal - paidAmount);
+    initialPaid = Math.min(grandTotal, rawPaid);
+    initialRemaining = round2(grandTotal - initialPaid);
   }
 
   return {
@@ -382,8 +433,9 @@ export function computeBillTotals(input: {
     commissionAmount,
     tolaiAmount,
     grandTotal,
-    paidAmount,
-    remainingAmount,
+    paidAmount: initialPaid,
+    remainingAmount: initialRemaining,
+    normalizedStatus: status === 'PAID' ? 'CASH' : status,
   };
 }
 
@@ -406,4 +458,38 @@ export function isBillNumberTaken(
         .where(eq(bills.billNumber, billNumber))
         .get();
   return Boolean(row);
+}
+
+/**
+ * Recomputes a bill's payment status cleanly from its totals and settlements.
+ * Residual <= ₹0.01 is treated as 0 and cleared ('PAID' if settled via Jama/Discount).
+ */
+export function resolveBillStatusAfterSettlement(params: {
+  grandTotal: number;
+  paidAmount: number;
+  discountAmount: number;
+  hasSettlements: boolean;
+}): {
+  paidAmount: number;
+  discountAmount: number;
+  remainingAmount: number;
+  paymentStatus: BillStatus;
+} {
+  const paidAmount = round2(Math.max(0, params.paidAmount));
+  const discountAmount = round2(Math.max(0, params.discountAmount));
+  let remainingAmount = round2(
+    Math.max(0, params.grandTotal - paidAmount - discountAmount)
+  );
+
+  let paymentStatus: BillStatus;
+  if (remainingAmount <= 0.01) {
+    remainingAmount = 0;
+    paymentStatus = params.hasSettlements || discountAmount > 0 ? 'PAID' : 'CASH';
+  } else if (paidAmount + discountAmount > 0) {
+    paymentStatus = 'PARTIAL';
+  } else {
+    paymentStatus = 'BAKI';
+  }
+
+  return { paidAmount, discountAmount, remainingAmount, paymentStatus };
 }

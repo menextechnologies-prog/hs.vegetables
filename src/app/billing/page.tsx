@@ -89,8 +89,8 @@ function BillingWorkspace() {
   const [billNumber, setBillNumber] = useState('');
   const [billDate, setBillDate] = useState(getTodayISO());
   const [paymentStatus, setPaymentStatus] = useState<
-    'Cash' | 'Baki' | 'Partial'
-  >('Baki');
+    'CASH' | 'BAKI' | 'PARTIAL'
+  >('BAKI');
   const [paymentMode, setPaymentMode] = useState<
     'Cash' | 'UPI' | 'Bank' | 'Other'
   >('Cash');
@@ -155,12 +155,27 @@ function BillingWorkspace() {
           const { bill }: { bill: FullBillViewDTO } = await billRes.json();
           if (!active) return;
 
+          const settledLaterCash = bill.settledCashAmount || 0;
+          const initialPaidAtBilling = round2(
+            Math.max(0, bill.paidAmount - settledLaterCash)
+          );
+          const editStatus: 'CASH' | 'BAKI' | 'PARTIAL' =
+            bill.paymentStatus === 'PAID'
+              ? initialPaidAtBilling <= 0.01
+                ? 'BAKI'
+                : 'PARTIAL'
+              : bill.paymentStatus === 'CASH'
+              ? 'CASH'
+              : bill.paymentStatus === 'PARTIAL'
+              ? 'PARTIAL'
+              : 'BAKI';
+
           setBillNumber(bill.billNumber);
           setBillDate(bill.billDate);
-          setPaymentStatus(bill.paymentStatus);
+          setPaymentStatus(editStatus);
           setPaymentMode(bill.paymentMode || 'Cash');
           setPaidAmount(
-            bill.paymentStatus === 'Partial' ? String(bill.paidAmount) : ''
+            editStatus === 'PARTIAL' ? String(initialPaidAtBilling) : ''
           );
           setCratesGiven(bill.cratesGiven > 0 ? String(bill.cratesGiven) : '');
           setCratesReturned(
@@ -281,10 +296,10 @@ function BillingWorkspace() {
 
     let paidNum = 0;
     let remainingBaki = 0;
-    if (paymentStatus === 'Cash') {
+    if (paymentStatus === 'CASH') {
       paidNum = grandTotal;
       remainingBaki = 0;
-    } else if (paymentStatus === 'Baki') {
+    } else if (paymentStatus === 'BAKI') {
       paidNum = 0;
       remainingBaki = grandTotal;
     } else {
@@ -376,7 +391,7 @@ function BillingWorkspace() {
     setEditOriginalSnapshot(null);
     setBillNumber(nextBillNumber);
     setBillDate(getTodayISO());
-    setPaymentStatus('Baki');
+    setPaymentStatus('BAKI');
     setPaymentMode('Cash');
     setPaidAmount('');
     setCratesGiven('');
@@ -433,7 +448,7 @@ function BillingWorkspace() {
         billDate,
         paymentStatus,
         paymentMode,
-        paidAmount: paymentStatus === 'Partial' ? Number(paidAmount || 0) : 0,
+        paidAmount: paymentStatus === 'PARTIAL' ? Number(paidAmount || 0) : 0,
         commissionPercent:
           commMode === 'percent' && commInput !== '' ? Number(commInput) : null,
         commissionAmount:
@@ -697,9 +712,9 @@ function BillingWorkspace() {
             <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1">
               {(
                 [
-                  { id: 'Cash', labelKey: 'statusCash' },
-                  { id: 'Baki', labelKey: 'statusBaki' },
-                  { id: 'Partial', labelKey: 'statusPartial' },
+                  { id: 'CASH', labelKey: 'statusCash' },
+                  { id: 'BAKI', labelKey: 'statusBaki' },
+                  { id: 'PARTIAL', labelKey: 'statusPartial' },
                 ] as const
               ).map((st) => (
                 <button
@@ -708,9 +723,9 @@ function BillingWorkspace() {
                   onClick={() => setPaymentStatus(st.id)}
                   className={`min-h-[44px] rounded-md py-1.5 text-xs font-bold transition md:min-h-[34px] ${
                     paymentStatus === st.id
-                      ? st.id === 'Cash'
+                      ? st.id === 'CASH'
                         ? 'bg-emerald-600 text-white shadow-sm'
-                        : st.id === 'Baki'
+                        : st.id === 'BAKI'
                         ? 'bg-red-600 text-white shadow-sm'
                         : 'bg-amber-500 text-white shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
@@ -725,7 +740,7 @@ function BillingWorkspace() {
 
         {/* Conditional Partial / Mode / Crates Row */}
         <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4 lg:grid-cols-6">
-          {paymentStatus === 'Partial' && (
+          {paymentStatus === 'PARTIAL' && (
             <>
               <div>
                 <label className="label-base">{t('paidAmount')}</label>
@@ -750,7 +765,7 @@ function BillingWorkspace() {
             </>
           )}
 
-          {paymentStatus !== 'Baki' && (
+          {paymentStatus !== 'BAKI' && (
             <div className="col-span-2 sm:col-span-1">
               <label className="label-base">{t('paymentMode')}</label>
               <select

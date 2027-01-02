@@ -81,6 +81,7 @@ function initializeSchema(sqlite: Database.Database): void {
       tolai_amount REAL NOT NULL DEFAULT 0,
       grand_total REAL NOT NULL DEFAULT 0,
       paid_amount REAL NOT NULL DEFAULT 0,
+      discount_amount REAL NOT NULL DEFAULT 0,
       remaining_amount REAL NOT NULL DEFAULT 0,
       crates_given INTEGER NOT NULL DEFAULT 0,
       crates_returned INTEGER NOT NULL DEFAULT 0,
@@ -109,6 +110,7 @@ function initializeSchema(sqlite: Database.Database): void {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
       bill_id INTEGER REFERENCES bills(id) ON DELETE CASCADE,
+      related_ledger_id INTEGER,
       date TEXT NOT NULL,
       type TEXT NOT NULL,
       amount REAL NOT NULL,
@@ -119,10 +121,22 @@ function initializeSchema(sqlite: Database.Database): void {
     CREATE INDEX IF NOT EXISTS ledger_client_date_idx ON ledger_transactions (client_id, date);
     CREATE INDEX IF NOT EXISTS ledger_bill_idx ON ledger_transactions (bill_id);
 
+    CREATE TABLE IF NOT EXISTS bill_payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ledger_transaction_id INTEGER NOT NULL REFERENCES ledger_transactions(id) ON DELETE CASCADE,
+      bill_id INTEGER NOT NULL REFERENCES bills(id) ON DELETE CASCADE,
+      amount_paid REAL NOT NULL DEFAULT 0,
+      discount_applied REAL NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS bill_payments_ledger_idx ON bill_payments (ledger_transaction_id);
+    CREATE INDEX IF NOT EXISTS bill_payments_bill_idx ON bill_payments (bill_id);
+
     CREATE TABLE IF NOT EXISTS crate_transactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
       bill_id INTEGER REFERENCES bills(id) ON DELETE CASCADE,
+      related_ledger_id INTEGER,
       date TEXT NOT NULL,
       crates_given INTEGER NOT NULL DEFAULT 0,
       crates_returned INTEGER NOT NULL DEFAULT 0,
@@ -143,7 +157,7 @@ function initializeSchema(sqlite: Database.Database): void {
     CREATE INDEX IF NOT EXISTS expenses_date_idx ON expenses (date);
   `);
 
-  // Lightweight idempotent column migration for existing SQLite databases
+  // Lightweight idempotent column migrations for existing SQLite databases
   const settingsCols = sqlite
     .prepare('PRAGMA table_info(shop_settings)')
     .all() as Array<{ name: string }>;
@@ -152,6 +166,46 @@ function initializeSchema(sqlite: Database.Database): void {
       'ALTER TABLE shop_settings ADD COLUMN show_logo_on_bill INTEGER NOT NULL DEFAULT 0;'
     );
   }
+
+  const billCols = sqlite
+    .prepare('PRAGMA table_info(bills)')
+    .all() as Array<{ name: string }>;
+  if (!billCols.some((c) => c.name === 'discount_amount')) {
+    sqlite.exec(
+      'ALTER TABLE bills ADD COLUMN discount_amount REAL NOT NULL DEFAULT 0;'
+    );
+  }
+
+  const ledgerCols = sqlite
+    .prepare('PRAGMA table_info(ledger_transactions)')
+    .all() as Array<{ name: string }>;
+  if (!ledgerCols.some((c) => c.name === 'related_ledger_id')) {
+    sqlite.exec(
+      'ALTER TABLE ledger_transactions ADD COLUMN related_ledger_id INTEGER;'
+    );
+  }
+  sqlite.exec(
+    'CREATE INDEX IF NOT EXISTS ledger_related_idx ON ledger_transactions (related_ledger_id);'
+  );
+
+  // Normalize legacy title-case bill statuses safely (idempotent)
+  sqlite.exec(`
+    UPDATE bills SET payment_status = 'CASH' WHERE payment_status = 'Cash';
+    UPDATE bills SET payment_status = 'BAKI' WHERE payment_status = 'Baki';
+    UPDATE bills SET payment_status = 'PARTIAL' WHERE payment_status = 'Partial';
+  `);
+
+  // One-time safe backfill for bills where both paid_amount and remaining_amount are 0
+  sqlite.exec(`
+    UPDATE bills
+      SET paid_amount = ROUND(grand_total, 2), remaining_amount = 0
+      WHERE payment_status = 'CASH'
+        AND paid_amount = 0 AND remaining_amount = 0 AND grand_total > 0;
+    UPDATE bills
+      SET remaining_amount = ROUND(grand_total, 2)
+      WHERE payment_status = 'BAKI'
+        AND paid_amount = 0 AND remaining_amount = 0 AND grand_total > 0;
+  `);
 
   const now = new Date().toISOString();
   const existingSettings = sqlite

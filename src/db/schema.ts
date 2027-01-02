@@ -70,7 +70,7 @@ export const bills = sqliteTable(
       .references(() => clients.id, { onDelete: 'cascade' }),
     billDate: text('bill_date').notNull(),
     paymentStatus: text('payment_status', {
-      enum: ['Cash', 'Baki', 'Partial'],
+      enum: ['CASH', 'PAID', 'PARTIAL', 'BAKI'],
     }).notNull(),
     paymentMode: text('payment_mode', {
       enum: ['Cash', 'UPI', 'Bank', 'Other'],
@@ -85,6 +85,7 @@ export const bills = sqliteTable(
     tolaiAmount: real('tolai_amount').notNull().default(0),
     grandTotal: real('grand_total').notNull().default(0),
     paidAmount: real('paid_amount').notNull().default(0),
+    discountAmount: real('discount_amount').notNull().default(0),
     remainingAmount: real('remaining_amount').notNull().default(0),
     cratesGiven: integer('crates_given').notNull().default(0),
     cratesReturned: integer('crates_returned').notNull().default(0),
@@ -132,8 +133,9 @@ export const ledgerTransactions = sqliteTable(
     billId: integer('bill_id').references(() => bills.id, {
       onDelete: 'cascade',
     }),
+    relatedLedgerId: integer('related_ledger_id'),
     date: text('date').notNull(),
-    type: text('type', { enum: ['UDHAR', 'JAMA'] }).notNull(),
+    type: text('type', { enum: ['UDHAR', 'JAMA', 'DISCOUNT'] }).notNull(),
     amount: real('amount').notNull(),
     paymentMode: text('payment_mode', {
       enum: ['Cash', 'UPI', 'Bank', 'Other'],
@@ -147,6 +149,27 @@ export const ledgerTransactions = sqliteTable(
       table.date
     ),
     billIdx: index('ledger_bill_idx').on(table.billId),
+    relatedIdx: index('ledger_related_idx').on(table.relatedLedgerId),
+  })
+);
+
+export const billPayments = sqliteTable(
+  'bill_payments',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ledgerTransactionId: integer('ledger_transaction_id')
+      .notNull()
+      .references(() => ledgerTransactions.id, { onDelete: 'cascade' }),
+    billId: integer('bill_id')
+      .notNull()
+      .references(() => bills.id, { onDelete: 'cascade' }),
+    amountPaid: real('amount_paid').notNull().default(0),
+    discountApplied: real('discount_applied').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    ledgerIdx: index('bill_payments_ledger_idx').on(table.ledgerTransactionId),
+    billIdx: index('bill_payments_bill_idx').on(table.billId),
   })
 );
 
@@ -196,5 +219,6 @@ export type VegetableItem = typeof vegetableItems.$inferSelect;
 export type Bill = typeof bills.$inferSelect;
 export type BillItem = typeof billItems.$inferSelect;
 export type LedgerTransaction = typeof ledgerTransactions.$inferSelect;
+export type BillPayment = typeof billPayments.$inferSelect;
 export type CrateTransaction = typeof crateTransactions.$inferSelect;
 export type Expense = typeof expenses.$inferSelect;

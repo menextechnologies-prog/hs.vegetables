@@ -496,7 +496,7 @@ export const BillInvoiceDocument = forwardRef<
                   {formatINR(bill.snapshot.previousBalance)}
                 </span>
               </div>
-              {bill.paymentStatus === 'Partial' && (
+              {(bill.paymentStatus === 'PARTIAL' || bill.paymentStatus === 'PAID') && (
                 <div
                   style={{
                     display: 'flex',
@@ -509,9 +509,14 @@ export const BillInvoiceDocument = forwardRef<
                 >
                   <span>
                     {L.paidAmount} {formatINR(bill.paidAmount)}
+                    {bill.discountAmount > 0 ? ` (-${formatINR(bill.discountAmount)})` : ''}
                   </span>
                   <span>
-                    {L.remainingBaki} {formatINR(bill.remainingAmount)}
+                    {bill.paymentStatus === 'PAID'
+                      ? language === 'gu'
+                        ? 'ચૂકતે'
+                        : 'Cleared'
+                      : `${L.remainingBaki} ${formatINR(bill.remainingAmount)}`}
                   </span>
                 </div>
               )}
@@ -640,7 +645,7 @@ export const BillInvoiceDocument = forwardRef<
               )}
               <div style={{ marginTop: '2px' }}>
                 {bill.paymentStatus}
-                {bill.paymentMode && bill.paymentStatus !== 'Baki'
+                {bill.paymentMode && bill.paymentStatus !== 'BAKI'
                   ? ` (${bill.paymentMode})`
                   : ''}
               </div>

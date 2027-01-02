@@ -17,6 +17,7 @@ export interface ClientSummaryDTO {
   currentBalance: number;
   totalUdhar: number;
   totalJama: number;
+  totalDiscount: number;
   totalPendingCrates: number;
   totalCratesGiven: number;
   totalCratesReturned: number;
@@ -72,12 +73,14 @@ export interface BillAccountSnapshotDTO {
   totalPendingCrates: number;
 }
 
+export type BillPaymentStatus = 'CASH' | 'PAID' | 'PARTIAL' | 'BAKI';
+
 export interface BillDTO {
   id: number;
   billNumber: string;
   clientId: number;
   billDate: string;
-  paymentStatus: 'Cash' | 'Baki' | 'Partial';
+  paymentStatus: BillPaymentStatus;
   paymentMode: 'Cash' | 'UPI' | 'Bank' | 'Other';
   totalQty: number;
   totalWeight: number;
@@ -87,6 +90,7 @@ export interface BillDTO {
   tolaiAmount: number;
   grandTotal: number;
   paidAmount: number;
+  discountAmount: number;
   remainingAmount: number;
   cratesGiven: number;
   cratesReturned: number;
@@ -95,6 +99,18 @@ export interface BillDTO {
   updatedAt: string;
   client?: ClientDTO | null;
   itemCount?: number;
+  settlementCount?: number;
+}
+
+export interface PendingBillDTO {
+  id: number;
+  billNumber: string;
+  billDate: string;
+  paymentStatus: BillPaymentStatus;
+  grandTotal: number;
+  paidAmount: number;
+  discountAmount: number;
+  remainingAmount: number;
 }
 
 export interface FullBillViewDTO extends BillDTO {
@@ -102,16 +118,19 @@ export interface FullBillViewDTO extends BillDTO {
   items: BillItemDTO[];
   snapshot: BillAccountSnapshotDTO;
   settings: ShopSettingsDTO;
+  settledCashAmount?: number;
+  settledDiscountAmount?: number;
 }
 
 export interface LedgerTransactionDTO {
   id: number;
   clientId: number;
   billId: number | null;
+  relatedLedgerId?: number | null;
   billNumber?: string | null;
   billPaymentStatus?: string | null;
   date: string;
-  type: 'UDHAR' | 'JAMA';
+  type: 'UDHAR' | 'JAMA' | 'DISCOUNT';
   amount: number;
   paymentMode: 'Cash' | 'UPI' | 'Bank' | 'Other' | null;
   notes: string;
@@ -152,6 +171,7 @@ export interface ClientDetailResponse {
     openingBalance: number;
     totalUdhar: number;
     totalJama: number;
+    totalDiscount?: number;
     closingBalance: number;
     openingCrates: number;
     closingCrates: number;

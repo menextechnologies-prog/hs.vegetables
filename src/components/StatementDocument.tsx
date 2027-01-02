@@ -205,7 +205,15 @@ export function StatementPage({
               rows.map((tx) => {
                 const label =
                   tx.notes ||
-                  (tx.billNumber ? `Bill #${tx.billNumber}` : tx.type === 'JAMA' ? 'Payment Received' : 'Udhar Entry');
+                  (tx.billNumber
+                    ? `Bill #${tx.billNumber}`
+                    : tx.type === 'JAMA'
+                    ? 'Payment Received'
+                    : tx.type === 'DISCOUNT'
+                    ? language === 'gu'
+                      ? 'વટાવ (કસર)'
+                      : 'Discount (Kasar)'
+                    : 'Udhar Entry');
                 const modeNote =
                   tx.type === 'JAMA' && tx.paymentMode ? ` (${tx.paymentMode})` : '';
                 return (
@@ -246,10 +254,14 @@ export function StatementPage({
                         borderRight: '1px solid #000',
                         padding: '6px 8px',
                         textAlign: 'right',
-                        fontWeight: tx.type === 'JAMA' ? 600 : 400,
+                        fontWeight: tx.type !== 'UDHAR' ? 600 : 400,
                       }}
                     >
-                      {tx.type === 'JAMA' ? formatINR(tx.amount, false) : ''}
+                      {tx.type === 'JAMA'
+                        ? formatINR(tx.amount, false)
+                        : tx.type === 'DISCOUNT'
+                        ? `${formatINR(tx.amount, false)} *`
+                        : ''}
                     </div>
                     <div
                       style={{
@@ -296,7 +308,10 @@ export function StatementPage({
                 {formatINR(detail.period.totalUdhar, false)}
               </div>
               <div style={{ width: '16%', borderRight: '1px solid #000', padding: '8px 8px', textAlign: 'right' }}>
-                {formatINR(detail.period.totalJama, false)}
+                {formatINR(
+                  detail.period.totalJama + (detail.period.totalDiscount || 0),
+                  false
+                )}
               </div>
               <div style={{ width: '18%', padding: '8px 8px', textAlign: 'right' }}>
                 {formatINR(detail.period.closingBalance, false)}

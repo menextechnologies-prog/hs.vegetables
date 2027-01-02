@@ -202,8 +202,11 @@ export function buildBillWhatsAppText(bill: FullBillViewDTO): string {
   }
   lines.push(`*Grand Total: ${formatINR(bill.grandTotal)}*`);
   lines.push(`Status: ${bill.paymentStatus}`);
-  if (bill.paymentStatus === 'Partial') {
+  if (bill.paymentStatus === 'PARTIAL') {
     lines.push(`Paid: ${formatINR(bill.paidAmount)} | Baki: ${formatINR(bill.remainingAmount)}`);
+  }
+  if (bill.discountAmount > 0) {
+    lines.push(`Discount (Kasar): ${formatINR(bill.discountAmount)}`);
   }
   lines.push(`────────────────`);
   if (bill.snapshot.lastJamaAmount > 0) {

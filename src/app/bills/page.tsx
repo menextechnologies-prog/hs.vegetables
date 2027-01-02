@@ -130,9 +130,10 @@ export default function BillsPage() {
             onChange={(e) => setStatus(e.target.value)}
           >
             <option value="ALL">{t('allStatuses')}</option>
-            <option value="Cash">{t('statusCash')}</option>
-            <option value="Baki">{t('statusBakiFull')}</option>
-            <option value="Partial">{t('statusPartial')}</option>
+            <option value="CASH">{t('statusCash')}</option>
+            <option value="PAID">{t('statusPaid')}</option>
+            <option value="BAKI">{t('statusBakiFull')}</option>
+            <option value="PARTIAL">{t('statusPartial')}</option>
           </select>
 
           <input
@@ -258,15 +259,27 @@ export default function BillsPage() {
                     <td className="px-4 py-3">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          bill.paymentStatus === 'Cash'
+                          bill.paymentStatus === 'CASH'
                             ? 'bg-emerald-100 text-emerald-800'
-                            : bill.paymentStatus === 'Baki'
+                            : bill.paymentStatus === 'PAID'
+                            ? 'bg-teal-100 text-teal-800'
+                            : bill.paymentStatus === 'BAKI'
                             ? 'bg-red-100 text-red-700'
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
                         {translatePaymentStatus(bill.paymentStatus, t)}
                       </span>
+                      {bill.paymentStatus === 'PARTIAL' && (
+                        <p className="mt-1 text-[11px] tabular-nums text-slate-500">
+                          {t('statusPaid')}: {formatINR(bill.paidAmount)}
+                        </p>
+                      )}
+                      {bill.discountAmount > 0 && (
+                        <p className="mt-0.5 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800">
+                          {t('discountShort')}: {formatINR(bill.discountAmount)}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
                       {formatINR(bill.grandTotal)}
@@ -343,9 +356,11 @@ export default function BillsPage() {
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        bill.paymentStatus === 'Cash'
+                        bill.paymentStatus === 'CASH'
                           ? 'bg-emerald-100 text-emerald-800'
-                          : bill.paymentStatus === 'Baki'
+                          : bill.paymentStatus === 'PAID'
+                          ? 'bg-teal-100 text-teal-800'
+                          : bill.paymentStatus === 'BAKI'
                           ? 'bg-red-100 text-red-700'
                           : 'bg-amber-100 text-amber-800'
                       }`}
@@ -359,6 +374,20 @@ export default function BillsPage() {
                   <p className="text-xs text-slate-400">
                     {formatDateDDMMYYYY(bill.billDate)}
                   </p>
+                  {(bill.discountAmount > 0 || bill.paymentStatus === 'PARTIAL') && (
+                    <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-semibold tabular-nums">
+                      {bill.paymentStatus === 'PARTIAL' && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">
+                          {t('alreadyPaidLabel')}: {formatINR(bill.paidAmount)}
+                        </span>
+                      )}
+                      {bill.discountAmount > 0 && (
+                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">
+                          {t('discountShort')}: {formatINR(bill.discountAmount)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-base font-bold tabular-nums text-slate-900">
