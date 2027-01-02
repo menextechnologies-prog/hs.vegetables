@@ -92,6 +92,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMoreOpen(false);
   }, [pathname]);
 
+  const shopInitials = (() => {
+    const cleaned = shopName.replace(/[^A-Za-z0-9\s]/g, ' ').trim();
+    const parts = cleaned.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    if (parts.length === 1) {
+      return parts[0].slice(0, 2).toUpperCase();
+    }
+    return 'HS';
+  })();
+
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
@@ -293,28 +305,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        {/* Sticky Mobile Top Header with Logo & Page Title */}
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center border-b border-slate-200 bg-white/95 px-3 backdrop-blur md:hidden">
+        {/* Light Blended Mobile Top Header */}
+        <header className="no-print sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-slate-200/60 bg-[#F4F7F5]/90 px-4 backdrop-blur-md md:hidden">
           <Link href="/" className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FDF5E8] shadow-sm ring-1 ring-slate-200/80">
               <img
                 src="/logo.png?v=2"
                 alt={shopName}
-                className="h-full w-full object-contain p-0.5"
+                className="h-full w-full object-cover"
               />
             </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold leading-tight text-slate-900">
                 {shopName}
               </p>
-              <p className="truncate text-sm font-bold text-slate-900">
-                {getMobilePageTitle()}
+              <p className="truncate text-[11px] leading-tight text-slate-500">
+                {pathname === '/'
+                  ? t('wholesaleAndKhata')
+                  : getMobilePageTitle()}
               </p>
             </div>
           </Link>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/clients"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/70 bg-white/80 p-2 text-slate-700 transition active:bg-slate-100"
+              aria-label={t('totalMarketBaki')}
+            >
+              <Bell className="h-[18px] w-[18px]" />
+              {hasPendingBaki && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-white" />
+              )}
+            </Link>
+            <Link
+              href="/settings"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-200/80 bg-emerald-50 text-[11px] font-bold tracking-wide text-emerald-700 transition active:bg-emerald-100"
+              aria-label={t('navSettingsFull')}
+            >
+              {shopInitials}
+            </Link>
+          </div>
         </header>
 
-        <main className="flex-1 overflow-x-hidden px-3 pb-24 pt-4 sm:px-6 md:px-6 md:pb-8 md:pt-5 lg:px-7">
+        <main className="flex-1 overflow-x-hidden px-4 pb-24 pt-3 sm:px-6 md:px-6 md:pb-8 md:pt-5 lg:px-7">
           <div className="mx-auto w-full max-w-[1380px]">{children}</div>
         </main>
       </div>

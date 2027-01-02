@@ -158,6 +158,10 @@ const en = {
   noJamaOnDate: 'No Jama payments collected on this date.',
   jamaCollected: 'Jama Collected',
   cratesUnit: 'crates',
+  sevenDaySales: '7-Day Sales (₹)',
+  thisWeek: 'This Week',
+  lastWeek: 'Last Week',
+  billsCountUnit: 'Bills',
 
   // Clients List
   clientsTitle: 'Clients & Khata (Hisab)',
@@ -526,6 +530,10 @@ const gu: Record<TranslationKey, string> = {
   noJamaOnDate: 'આ તારીખે કોઈ જમા રકમ નથી.',
   jamaCollected: 'જમા આવક',
   cratesUnit: 'કેરેટ',
+  sevenDaySales: '7 દિવસનું વેચાણ (₹)',
+  thisWeek: 'આ અઠવાડિયે',
+  lastWeek: 'ગયા અઠવાડિયે',
+  billsCountUnit: 'બીલ',
 
   // Clients List
   clientsTitle: 'ગ્રાહકો અને ખાતું (હિસાબ)',

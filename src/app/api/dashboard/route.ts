@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq, desc, inArray } from 'drizzle-orm';
+import { eq, desc, inArray, and, gte, lte } from 'drizzle-orm';
 import { getDb } from '@/db';
 import {
   bills,
@@ -173,6 +173,55 @@ export async function GET(req: NextRequest) {
       clientName: clientMap.get(j.clientId)?.name || 'Unknown',
     }));
 
+    // Real 7-day sales summary ending on `date` (or shifted back 7 days when weekOffset=1)
+    const weekOffsetParam = Number(
+      req.nextUrl.searchParams.get('weekOffset') || '0'
+    );
+    const weekOffset =
+      Number.isFinite(weekOffsetParam) && weekOffsetParam > 0
+        ? Math.min(52, Math.floor(weekOffsetParam))
+        : 0;
+
+    const shiftISODate = (iso: string, deltaDays: number): string => {
+      const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
+      const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+      const yy = dt.getUTCFullYear();
+      const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getUTCDate()).padStart(2, '0');
+      return `${yy}-${mm}-${dd}`;
+    };
+
+    const endISO = shiftISODate(date, -weekOffset * 7);
+    const startISO = shiftISODate(endISO, -6);
+
+    const weekBills = db
+      .select({
+        billDate: bills.billDate,
+        grandTotal: bills.grandTotal,
+      })
+      .from(bills)
+      .where(and(gte(bills.billDate, startISO), lte(bills.billDate, endISO)))
+      .all();
+
+    const dailyMap = new Map<string, { totalSales: number; billCount: number }>();
+    for (const b of weekBills) {
+      const prev = dailyMap.get(b.billDate) || { totalSales: 0, billCount: 0 };
+      dailyMap.set(b.billDate, {
+        totalSales: prev.totalSales + (b.grandTotal || 0),
+        billCount: prev.billCount + 1,
+      });
+    }
+
+    const weeklySales = Array.from({ length: 7 }, (_, i) => {
+      const dIso = shiftISODate(startISO, i);
+      const entry = dailyMap.get(dIso) || { totalSales: 0, billCount: 0 };
+      return {
+        date: dIso,
+        totalSales: round2(entry.totalSales),
+        billCount: entry.billCount,
+      };
+    });
+
     return NextResponse.json({
       date,
       stats: {
@@ -198,6 +247,7 @@ export async function GET(req: NextRequest) {
       recentBills,
       recentJama,
       todayExpenses: todayExpenses.slice(0, 6),
+      weeklySales,
     });
   } catch (error) {
     return NextResponse.json(
